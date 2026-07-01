@@ -1,0 +1,19 @@
+# Virtual environment
+.venv/
+.venv*
+
+# Environments and Secrets
+.env
+.env.*
+
+# Local audit storage/cache
+storage/
+**/storage/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDEs
+.vscode/
+.idea/
