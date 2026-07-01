@@ -5,6 +5,7 @@ import os
 def run_audit():
     matrix_path = os.path.join("storage", "required_business_matrix.json")
     ui_graph_path = os.path.join("storage", "actual_ui_graph.json")
+    ignored_path = os.path.join("storage", "ignored_decisions.json")
 
     # Load fallback matrix if not exists
     if not os.path.exists(matrix_path):
@@ -118,9 +119,23 @@ def run_audit():
     with open(ui_graph_path, encoding="utf-8") as f:
         ui = json.load(f)
 
+    # Load Ignored Decisions (Arbitration / TC-006)
+    ignored_issues = []
+    if os.path.exists(ignored_path):
+        try:
+            with open(ignored_path, encoding="utf-8") as f:
+                ignored_issues = json.load(f)
+        except Exception:
+            pass
+
+    def is_ignored(issue_text):
+        for ignored in ignored_issues:
+            if ignored in issue_text:
+                return True
+        return False
+
     # Layer 1: Compliance Audit
     compliance_issues = []
-    # Verify we have screens for the happy path flow stages
     ui_screens = {s["screen_id"]: s for s in ui["screens"]}
     if "scr_transfer_main" not in ui_screens:
         compliance_issues.append(
@@ -133,15 +148,19 @@ def run_audit():
             "Missing success notification screen (scr_transfer_success)"
         )
 
-    # Layer 2: Coverage Audit
+    # Filter ignored compliance issues
+    compliance_issues = [issue for issue in compliance_issues if not is_ignored(issue)]
+
+    # Layer 2: Coverage Audit & Designer Bonus Points (TC-003 & TC-004)
     coverage_issues = []
-    # Check if we have screens or elements handling our edge cases
+    proactive_designs = []
+
     for ec in matrix.get("inferred_edge_cases", []):
         ec_detected = False
-        # Look for elements that specifically target the scenario (mock check)
+        # Look for elements that handle this scenario
         for screen in ui["screens"]:
             for elem in screen.get("elements", []):
-                # If element label matches edge case keywords
+                # Search keywords: frozen, limit, cap, block, reject
                 if (
                     "frozen" in ec["scenario"].lower()
                     and "frozen" in elem["label"].lower()
@@ -153,14 +172,19 @@ def run_audit():
                 ):
                     ec_detected = True
 
-        if not ec_detected:
-            coverage_issues.append(
-                f"Omission: Edge case ID {ec['id']} ({ec['scenario']}) is not addressed in Figma topology. Expected: {ec['expected_behavior']}"
+        if ec_detected:
+            # TC-003: Proactive designs coverage
+            proactive_designs.append(
+                f"Proactive Design: Edge case ID {ec['id']} ({ec['scenario']}) is handled in Figma. Expected: {ec['expected_behavior']}"
             )
+        else:
+            # TC-004: Missing UI State Warning
+            issue = f"Omission: Edge case ID {ec['id']} ({ec['scenario']}) is not addressed in Figma topology. Expected: {ec['expected_behavior']}"
+            if not is_ignored(issue):
+                coverage_issues.append(issue)
 
-    # Layer 3: Usability Heuristics Audit
+    # Layer 3: Usability Heuristics Audit (TC-005)
     heuristic_issues = []
-    # Check for dead-ends (User control and freedom)
     for screen in ui["screens"]:
         if (
             not screen.get("connections")
@@ -170,7 +194,6 @@ def run_audit():
                 f"Heuristics Violation (User Control & Freedom): Screen '{screen['name']}' has no interactive exits (dead-end)."
             )
 
-        # Check for cancel/back options on confirmation screen
         if screen["screen_id"] == "scr_transfer_confirm":
             has_cancel = any(
                 "cancel" in elem["label"].lower() or "back" in elem["label"].lower()
@@ -189,6 +212,9 @@ def run_audit():
                 heuristic_issues.append(
                     "Heuristics Violation (Visibility of System Status): Confirmation screen does not explicitly display transaction details for review."
                 )
+
+    # Filter ignored heuristic issues
+    heuristic_issues = [issue for issue in heuristic_issues if not is_ignored(issue)]
 
     # Write Markdown Report
     report_content = f"""# Figma UI Audit Report: {matrix.get("domain", "App Audit")}
@@ -223,6 +249,16 @@ This report summarizes compliance, coverage, and UX Usability evaluations conduc
         report_content += "❌ **VIOLATIONS DETECTED:**\n"
         for issue in heuristic_issues:
             report_content += f"- {issue}\n"
+
+    report_content += "\n## 4. Proactive Designs (Layer 2 Bonus - TC-003)\n"
+    if proactive_designs:
+        report_content += "✨ **DESIGNER BONUS POINTS:** The designer has proactively covered the following requirements missing from the PRD:\n"
+        for bonus in proactive_designs:
+            report_content += f"- {bonus}\n"
+    else:
+        report_content += (
+            "No proactive edge case screens were resolved in the Figma file.\n"
+        )
 
     report_path = "audit_report.md"
     with open(report_path, "w", encoding="utf-8") as f:

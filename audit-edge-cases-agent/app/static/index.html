@@ -187,6 +187,15 @@
       background-color: hsl(350, 80%, 60%);
     }
 
+    .btn-success {
+      background-color: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background-color: hsl(142, 70%, 55%);
+    }
+
     /* Account Manager List */
     .account-item {
       display: flex;
@@ -297,76 +306,109 @@
       border-radius: 12px;
       padding: 24px;
       backdrop-filter: blur(12px);
+      margin-bottom: 24px;
+    }
+
+    /* Input mode toggler */
+    .input-mode-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+    }
+
+    .input-mode-tab {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      font-size: 0.8rem;
+      cursor: pointer;
+      border-radius: 6px;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .input-mode-tab.active {
+      background: var(--accent);
+      color: white;
     }
 
     /* Markdown Report rendering styling */
     .report-container {
-      max-width: 900px;
+      max-width: 1000px;
       margin: 0 auto;
     }
 
-    .report-view {
-      font-size: 0.95rem;
-      line-height: 1.6;
-      color: var(--text-main);
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr;
+      gap: 24px;
     }
 
-    .report-view h1, .report-view h2, .report-view h3 {
-      margin-top: 24px;
-      margin-bottom: 12px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .report-view h1 { font-size: 1.75rem; border-bottom: 1px solid var(--card-border); padding-bottom: 8px; }
-    .report-view h2 { font-size: 1.35rem; }
-    .report-view h3 { font-size: 1.1rem; }
-
-    .report-view ul, .report-view ol {
-      margin-left: 20px;
-      margin-bottom: 16px;
-    }
-
-    .report-view li {
-      margin-bottom: 6px;
-    }
-
-    .report-view p {
-      margin-bottom: 16px;
-    }
-
-    .report-view code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.85em;
-      background: rgba(0, 0, 0, 0.3);
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-
-    .report-view pre {
-      background: rgba(0, 0, 0, 0.4);
-      padding: 16px;
+    /* Actionable Issue Cards Styling */
+    .issue-card {
+      background: hsla(350, 40%, 12%, 0.4);
+      border: 1px solid hsla(350, 40%, 30%, 0.3);
       border-radius: 8px;
-      overflow-x: auto;
-      margin-bottom: 16px;
-      border: 1px solid var(--card-border);
+      padding: 16px;
+      margin-bottom: 12px;
+      border-left: 4px solid var(--danger);
+    }
+    
+    .issue-card.warning {
+      background: hsla(38, 40%, 12%, 0.4);
+      border: 1px solid hsla(38, 40%, 30%, 0.3);
+      border-left: 4px solid var(--warning);
     }
 
-    .report-view pre code {
-      padding: 0;
-      background: none;
+    .issue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .issue-type {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .issue-card:not(.warning) .issue-type { color: var(--danger); }
+    .issue-card.warning .issue-type { color: var(--warning); }
+
+    .issue-body {
+      font-size: 0.875rem;
+      color: var(--text-main);
+      line-height: 1.4;
+      margin-bottom: 12px;
+    }
+
+    .issue-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .issue-actions .btn {
+      padding: 6px 12px;
+      font-size: 0.75rem;
+      width: auto;
     }
 
     /* UI Progress overlay style */
     .progress-overlay {
-      position: absolute;
+      position: fixed;
       top: 0;
       left: 0;
       right: 0;
       bottom: 0;
       background: rgba(10, 15, 25, 0.85);
       backdrop-filter: blur(8px);
-      z-index: 100;
+      z-index: 1000;
       display: none;
       align-items: center;
       justify-content: center;
@@ -439,7 +481,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      z-index: 1000;
+      z-index: 3000;
     }
 
     .toast {
@@ -482,16 +524,18 @@
       display: none;
       align-items: center;
       justify-content: center;
+      overflow-y: auto;
     }
 
     .modal {
-      width: 500px;
+      width: 600px;
       max-width: 90%;
       background: var(--bg-color);
       border: 1px solid var(--card-border);
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      margin: 40px 0;
     }
 
     .modal-header {
@@ -505,7 +549,7 @@
     .modal-header h3 {
       font-size: 1rem;
       font-weight: 600;
-      color: var(--danger);
+      color: var(--text-main);
     }
 
     .modal-body {
@@ -513,6 +557,8 @@
       font-size: 0.875rem;
       color: var(--text-muted);
       line-height: 1.5;
+      max-height: 70vh;
+      overflow-y: auto;
     }
 
     .modal-footer {
@@ -520,6 +566,7 @@
       border-top: 1px solid var(--card-border);
       display: flex;
       justify-content: flex-end;
+      gap: 12px;
     }
 
     .close-btn {
@@ -529,6 +576,38 @@
       font-size: 1.25rem;
       cursor: pointer;
     }
+
+    /* Checkpoint Checklist styling */
+    .checklist-section {
+      margin-bottom: 16px;
+    }
+    .checklist-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 4px;
+    }
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 6px;
+      background: rgba(0,0,0,0.1);
+      margin-bottom: 6px;
+    }
+    .checklist-item input[type="checkbox"] {
+      margin-top: 3px;
+      cursor: pointer;
+    }
+    .checklist-item-inputs {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
   </style>
 </head>
 <body>
@@ -536,11 +615,11 @@
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <!-- Error Modal Overlay -->
+  <!-- Standard Error Modal -->
   <div class="modal-overlay" id="errorModalOverlay">
-    <div class="modal">
+    <div class="modal" style="border-color: var(--danger);">
       <div class="modal-header">
-        <h3 id="modalTitle">Critical Error Encountered</h3>
+        <h3 id="modalTitle" style="color: var(--danger);">Critical Error Encountered</h3>
         <button class="close-btn" onclick="closeErrorModal()">&times;</button>
       </div>
       <div class="modal-body" id="modalMessage">
@@ -552,7 +631,24 @@
     </div>
   </div>
 
-  <!-- Loading Overlay -->
+  <!-- Checkpoint 1 Matrix Checklist Modal -->
+  <div class="modal-overlay" id="checkpoint1Modal">
+    <div class="modal" style="width: 800px;">
+      <div class="modal-header">
+        <h3>Checkpoint 1: Verify Business Requirements & Inferred Edge Cases</h3>
+        <button class="close-btn" onclick="closeCheckpoint1Modal()">&times;</button>
+      </div>
+      <div class="modal-body" id="checkpoint1Body">
+        <!-- Will be dynamically populated -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeCheckpoint1Modal()" style="width: auto;">Cancel</button>
+        <button class="btn btn-primary" onclick="proceedToFigmaAudit()" style="width: auto;">Approve & Run Figma Audit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Progress Overlay -->
   <div class="progress-overlay" id="progressOverlay">
     <div class="spinner"></div>
     <div style="text-align: center;">
@@ -666,23 +762,40 @@
             </select>
           </div>
 
-          <div class="form-group" style="margin-bottom: 24px;">
-            <label for="prdText">Product Requirements Document (PRD)</label>
+          <!-- Requirements input choice -->
+          <div class="form-group">
+            <label>Requirements Input Mode</label>
+            <div class="input-mode-tabs">
+              <div class="input-mode-tab active" id="modePasteText" onclick="setInputMode('paste')">Paste Markdown Text</div>
+              <div class="input-mode-tab" id="modeUploadFile" onclick="setInputMode('upload')">Upload File (PDF/Docx/Excel)</div>
+            </div>
+          </div>
+
+          <!-- Text area input -->
+          <div class="form-group" id="inputPasteContainer" style="margin-bottom: 24px;">
+            <label for="prdText">Product Requirements Document (Markdown)</label>
             <textarea id="prdText" class="form-control" rows="12" placeholder="Paste your BA document / user story requirements here..."></textarea>
           </div>
 
-          <button class="btn btn-primary" onclick="startAudit()">Execute Compliance Audit</button>
+          <!-- File upload input -->
+          <div class="form-group" id="inputUploadContainer" style="margin-bottom: 24px; display: none;">
+            <label for="prdFile">Upload Document File</label>
+            <input type="file" id="prdFile" class="form-control" accept=".pdf,.docx,.xlsx,.xls,.txt,.md">
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 6px;">Supports PDF, Word Document, Excel sheets, and plain txt files.</p>
+          </div>
+
+          <button class="btn btn-primary" onclick="startExtractMatrix()">Extract Requirements Matrix</button>
         </div>
 
-        <!-- Helper guide / sidebar -->
+        <!-- Helper guide -->
         <div style="display: flex; flex-direction: column; gap: 24px;">
           <div class="glass-card" style="font-size: 0.875rem;">
-            <h3 style="font-size: 1rem; margin-bottom: 12px; font-weight: 600;">How it works</h3>
+            <h3 style="font-size: 1rem; margin-bottom: 12px; font-weight: 600;">Two-Stage Pipeline</h3>
             <p style="margin-bottom: 12px; color: var(--text-muted); line-height: 1.5;">
-              This audit engine parses your PRD and auto-detects hidden exceptions or edge cases that might have been overlooked.
+              <strong>Stage 1:</strong> AI extracts explicit requirements and runs **PRD Gap Detection** to isolate missed edge cases. You will approve the matrix in Checkpoint 1.
             </p>
             <p style="color: var(--text-muted); line-height: 1.5;">
-              Next, it fetches your Figma layout tree, resolves interactive transitions, and runs a compliance mapping logic across three verification layers.
+              <strong>Stage 2:</strong> The UI Graph is fetched and analyzed across 3 validation layers (Compliance, Coverage, Heuristics) to generate the final audit.
             </p>
           </div>
         </div>
@@ -692,9 +805,19 @@
     <!-- Tab Report Content -->
     <div class="tab-content" id="contentReport">
       <div class="report-container">
-        <div class="glass-card">
-          <div id="reportMarkdown" class="report-view">
-            <p style="color: var(--text-muted); text-align: center; padding: 40px 0;">No report generated yet. Configure and run a new audit to inspect findings.</p>
+        <div class="report-grid">
+          <!-- Left side: Markdown Report -->
+          <div class="glass-card">
+            <div id="reportMarkdown" class="report-view">
+              <p style="color: var(--text-muted); text-align: center; padding: 40px 0;">No report generated yet. Run a new audit to inspect findings.</p>
+            </div>
+          </div>
+          <!-- Right side: Actionable Issue Cards (Arbitration / TC-006) -->
+          <div>
+            <h3 style="font-size: 1rem; margin-bottom: 16px; font-weight: 600;">Actionable UI Cards</h3>
+            <div id="actionableCardsList">
+              <p style="font-size: 0.875rem; color: var(--text-muted);">No discrepancies found or loaded.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -704,7 +827,8 @@
   <script>
     // Global State
     let figmaAccounts = [];
-    let currentSession = null;
+    let currentInputMode = 'paste'; // paste | upload
+    let extractedMatrix = null;
 
     // Load credentials and accounts on startup
     window.onload = function() {
@@ -713,18 +837,25 @@
       fetchHistory();
     };
 
-    // Load API Keys from localStorage
     function loadSavedKeys() {
       document.getElementById('geminiKey').value = localStorage.getItem('key_gemini') || '';
       document.getElementById('openaiKey').value = localStorage.getItem('key_openai') || '';
       document.getElementById('anthropicKey').value = localStorage.getItem('key_anthropic') || '';
     }
 
-    // Save individual API keys
     function saveApiKey(provider) {
       const val = document.getElementById(`${provider}Key`).value.trim();
       localStorage.setItem(`key_${provider}`, val);
       showToast(`Saved ${provider} API Key!`, 'success');
+    }
+
+    // Toggle Input Modes
+    function setInputMode(mode) {
+      currentInputMode = mode;
+      document.getElementById('modePasteText').classList.toggle('active', mode === 'paste');
+      document.getElementById('modeUploadFile').classList.toggle('active', mode === 'upload');
+      document.getElementById('inputPasteContainer').style.display = mode === 'paste' ? 'block' : 'none';
+      document.getElementById('inputUploadContainer').style.display = mode === 'upload' ? 'block' : 'none';
     }
 
     // Figma Account Management
@@ -751,7 +882,6 @@
       }
 
       figmaAccounts.forEach(acc => {
-        // Render in sidebar list
         const item = document.createElement('div');
         item.className = 'account-item';
         item.innerHTML = `
@@ -760,7 +890,6 @@
         `;
         listEl.appendChild(item);
 
-        // Render in run select
         const opt = document.createElement('option');
         opt.value = acc.token;
         opt.textContent = acc.label;
@@ -771,12 +900,10 @@
     async function addFigmaAccount() {
       const label = document.getElementById('newAccountLabel').value.trim();
       const token = document.getElementById('newAccountToken').value.trim();
-
       if (!label || !token) {
         showToast('Please fill out all fields', 'warning');
         return;
       }
-
       try {
         const res = await fetch('/api/figma-accounts', {
           method: 'POST',
@@ -807,7 +934,7 @@
       }
     }
 
-    // History log fetching
+    // History Log Loader
     async function fetchHistory() {
       try {
         const res = await fetch('/api/history');
@@ -844,6 +971,7 @@
         if (!res.ok) throw new Error();
         const session = await res.json();
         renderReport(session.report);
+        renderActionableCards(session.report);
         switchTab('report');
         showToast(`Loaded report: ${session.domain}`, 'success');
       } catch (err) {
@@ -851,11 +979,10 @@
       }
     }
 
-    // Switch Tabs helper
+    // Switch Tabs
     function switchTab(tabId) {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
       if (tabId === 'audit') {
         document.getElementById('tabAudit').classList.add('active');
         document.getElementById('contentAudit').classList.add('active');
@@ -865,20 +992,101 @@
       }
     }
 
-    // Render markdown report
+    // Render report and cards
     function renderReport(mdText) {
       const container = document.getElementById('reportMarkdown');
       container.innerHTML = marked.parse(mdText);
     }
 
-    // Toast alert builder
+    function renderActionableCards(mdText) {
+      const listEl = document.getElementById('actionableCardsList');
+      listEl.innerHTML = '';
+      
+      const lines = mdText.split('\n');
+      let currentSection = '';
+      let cardsCount = 0;
+
+      lines.forEach(line => {
+        if (line.startsWith('## 1. Compliance Audit')) {
+          currentSection = 'compliance';
+        } else if (line.startsWith('## 2. Coverage Audit')) {
+          currentSection = 'coverage';
+        } else if (line.startsWith('## 3. UX Heuristics')) {
+          currentSection = 'heuristics';
+        } else if (line.startsWith('## ')) {
+          currentSection = '';
+        }
+
+        if (line.startsWith('- ') && currentSection) {
+          const issueContent = line.substring(2).trim();
+          if (issueContent.toLowerCase().includes('passed:')) return;
+
+          cardsCount++;
+          const card = document.createElement('div');
+          card.className = `issue-card ${currentSection === 'coverage' ? 'warning' : ''}`;
+          card.innerHTML = `
+            <div class="issue-header">
+              <span class="issue-type">${currentSection === 'heuristics' ? 'UX Usability Violation' : currentSection === 'coverage' ? 'Coverage Omission' : 'Compliance Mismatch'}</span>
+            </div>
+            <div class="issue-body">${issueContent}</div>
+            <div class="issue-actions">
+              <button class="btn btn-success" onclick="confirmBug(this)">Confirm Bug</button>
+              <button class="btn btn-secondary" onclick="ignoreIssue('${escapeJsString(issueContent)}')">Ignore - Intentional Design</button>
+            </div>
+          `;
+          listEl.appendChild(card);
+        }
+      });
+
+      if (cardsCount === 0) {
+        listEl.innerHTML = '<p style="font-size: 0.875rem; color: var(--success); font-weight: 500; text-align: center; padding: 20px 0;">🎉 No discrepancies or violations detected!</p>';
+      }
+    }
+
+    function escapeJsString(str) {
+      return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+    }
+
+    function confirmBug(btn) {
+      btn.textContent = 'Bug Confirmed ✓';
+      btn.classList.remove('btn-success');
+      btn.classList.add('btn-secondary');
+      btn.disabled = true;
+      showToast('Bug saved to the compiler log.', 'success');
+    }
+
+    async function ignoreIssue(issueText) {
+      try {
+        const res = await fetch('/api/audit/ignore-issue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ issue_text: issueText })
+        });
+        if (res.ok) {
+          showToast('Issue marked as Intentional. Suppressing...', 'warning');
+          // Reload report files
+          const data = await res.json();
+          // Reload final file outputs (e.g. re-read audit_report.md)
+          const reportRes = await fetch('/api/history');
+          const history = await reportRes.json();
+          if (history.length > 0) {
+            // Re-fetch the detailed session info
+            const latestSessionId = history[history.length - 1].id;
+            loadSessionDetail(latestSessionId);
+          }
+        }
+      } catch (err) {
+        showToast('Ignore API failed', 'error');
+      }
+    }
+
+    // Modal controllers
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
       toast.className = `toast ${type}`;
       toast.textContent = message;
       container.appendChild(toast);
-      
       setTimeout(() => {
         toast.style.transform = 'translateY(100px)';
         toast.style.opacity = '0';
@@ -886,7 +1094,6 @@
       }, 3000);
     }
 
-    // Error Modal controller
     function openErrorModal(title, message) {
       document.getElementById('modalTitle').textContent = title;
       document.getElementById('modalMessage').textContent = message;
@@ -897,28 +1104,26 @@
       document.getElementById('errorModalOverlay').style.display = 'none';
     }
 
-    // Audit execution pipeline triggering
-    async function startAudit() {
-      const figmaToken = document.getElementById('figmaAccountSelect').value;
-      const figmaUrl = document.getElementById('figmaUrl').value.trim();
+    function closeCheckpoint1Modal() {
+      document.getElementById('checkpoint1Modal').style.display = 'none';
+    }
+
+    // Stage 1 Trigger: Extract Rules Matrix
+    async function startExtractMatrix() {
       const modelName = document.getElementById('aiModelSelect').value;
       const prdText = document.getElementById('prdText').value.trim();
+      const prdFile = document.getElementById('prdFile').files[0];
 
-      // UI validation
-      if (!figmaToken) {
-        openErrorModal('Configuration Warning', 'Please add a Figma account in the sidebar and select it before starting the audit.');
-        return;
-      }
-      if (!figmaUrl) {
-        openErrorModal('Input Validation Error', 'The Figma URL input field cannot be empty. Please paste your figma design/prototype link.');
-        return;
-      }
-      if (!prdText) {
+      // Input checks
+      if (currentInputMode === 'paste' && !prdText) {
         openErrorModal('Input Validation Error', 'Please paste the requirements text or user story in the PRD text area.');
         return;
       }
+      if (currentInputMode === 'upload' && !prdFile) {
+        openErrorModal('Input Validation Error', 'Please select a requirements document file (PDF, Docx, or Excel) to upload.');
+        return;
+      }
 
-      // Check model key
       let apiKey = '';
       if (modelName.startsWith('gemini')) {
         apiKey = localStorage.getItem('key_gemini') || '';
@@ -929,82 +1134,198 @@
       }
 
       if (!apiKey) {
-        openErrorModal('API Key Missing', `Please configure and save the API Key for the selected model (${modelName}) in the sidebar credentials form.`);
+        openErrorModal('API Key Missing', `Please configure and save the API Key for the selected model (${modelName}) in the credentials form.`);
         return;
       }
 
-      // Start loading sequence animation
+      // Start progress overlay animations
       const overlay = document.getElementById('progressOverlay');
       overlay.style.display = 'flex';
       
-      // Step 1: Sanitization
       setStepState('step1', 'active');
-      document.getElementById('currentStepText').textContent = 'Removing credentials and confidential data from requirements...';
-      showToast('Phase 1: Document Sanitization Started', 'success');
+      document.getElementById('currentStepText').textContent = 'Removing credentials and PII data from requirements...';
+      showToast('Stage 1: Document Sanitization Started', 'success');
 
-      // Add simple timeout for API safety
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => {
-        controller.abort();
-        overlay.style.display = 'none';
-        openErrorModal('Execution Timeout', 'The audit process exceeded 2 minutes. Verify your network connection and Figma file size.');
-      }, 120000);
+      const formData = new FormData();
+      formData.append('model_name', modelName);
+      formData.append('api_key', apiKey);
+      
+      if (currentInputMode === 'upload') {
+        formData.append('file', prdFile);
+      } else {
+        formData.append('prd_text', prdText);
+      }
 
       try {
-        // We simulate intermediate pipeline states slightly for better UX visibility
         await delay(1200);
         setStepState('step1', 'completed');
         setStepState('step2', 'active');
-        document.getElementById('currentStepText').textContent = 'Calling AI model to extract happy path flow and detect PRD gaps...';
-        showToast('Phase 2: Extracting Rules Matrix', 'success');
+        document.getElementById('currentStepText').textContent = 'Calling AI model to extract matrix and analyze logic gaps...';
+        showToast('Stage 1: Extracting Rules Matrix', 'success');
 
-        await delay(1000);
-        setStepState('step2', 'completed');
-        setStepState('step3', 'active');
-        document.getElementById('currentStepText').textContent = 'Fetching and processing Figma screens and connection logic...';
-        showToast('Phase 3: Figma Topology Mapping', 'success');
-
-        // Trigger real backend audit call
-        const payload = { prd_text: prdText, figma_url: figmaUrl, figma_token: figmaToken, model_name: modelName, api_key: apiKey };
-        const response = await fetch('/api/audit', {
+        const res = await fetch('/api/audit/extract-matrix', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
+          body: formData
         });
 
-        clearTimeout(timeoutId);
-
-        if (!response.ok) {
-          const errData = await response.json();
-          throw new Error(errData.error || 'Pipeline execution failed on the backend.');
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.error || 'Failed to extract requirements rules matrix.');
         }
 
-        setStepState('step3', 'completed');
-        setStepState('step4', 'active');
-        document.getElementById('currentStepText').textContent = 'Running graph compliance calculations and heuristic checks...';
-        showToast('Phase 4: Running 3-Layer Audits', 'success');
-        await delay(800);
-
-        const session = await response.json();
+        extractedMatrix = await res.json();
         overlay.style.display = 'none';
         resetProgressSteps();
         
-        // Render report
-        renderReport(session.report);
-        switchTab('report');
-        showToast('Audit complete! View report details.', 'success');
-        fetchHistory();
+        // Render Checkpoint 1 Modal Checklist
+        showToast('PRD matrix extracted. Opening Checkpoint 1...', 'success');
+        openCheckpoint1Modal();
 
       } catch (err) {
-        clearTimeout(timeoutId);
         overlay.style.display = 'none';
         resetProgressSteps();
-        openErrorModal('Pipeline Crash', err.message || 'Network request failed. Please check the backend console output logs.');
+        openErrorModal('Pipeline Crash', err.message || 'Extract matrix request failed.');
       }
     }
 
-    // Helper step modifiers
+    // Render Checklist Modal (Checkpoint 1)
+    function openCheckpoint1Modal() {
+      const container = document.getElementById('checkpoint1Body');
+      container.innerHTML = '';
+
+      if (!extractedMatrix) return;
+
+      // Domain input
+      const domainGroup = document.createElement('div');
+      domainGroup.className = 'form-group';
+      domainGroup.innerHTML = `
+        <label>Domain Flow Title</label>
+        <input type="text" id="chkDomain" class="form-control" value="${extractedMatrix.domain}">
+      `;
+      container.appendChild(domainGroup);
+
+      // Explicit Happy Paths
+      const hpGroup = document.createElement('div');
+      hpGroup.className = 'form-group';
+      hpGroup.innerHTML = `
+        <label>Explicit Happy Paths (editable)</label>
+        <textarea id="chkHappyPaths" class="form-control" rows="3">${extractedMatrix.happy_paths.join('\n')}</textarea>
+      `;
+      container.appendChild(hpGroup);
+
+      // Business Rules
+      const rulesGroup = document.createElement('div');
+      rulesGroup.className = 'form-group';
+      rulesGroup.innerHTML = `
+        <label>Explicit Business Rules (editable)</label>
+        <textarea id="chkRules" class="form-control" rows="4">${extractedMatrix.explicit_business_rules.join('\n')}</textarea>
+      `;
+      container.appendChild(rulesGroup);
+
+      // Inferred Edge Cases (Checklist - TC-002)
+      const ecContainer = document.createElement('div');
+      ecContainer.className = 'checklist-section';
+      ecContainer.innerHTML = '<div class="checklist-title">Inferred Edge Cases (PRD Gap Detection)</div>';
+
+      extractedMatrix.inferred_edge_cases.forEach((ec, index) => {
+        const item = document.createElement('div');
+        item.className = 'checklist-item';
+        item.innerHTML = `
+          <input type="checkbox" id="ecCheck_${index}" checked>
+          <div class="checklist-item-inputs">
+            <input type="text" id="ecScenario_${index}" class="form-control" value="${ec.scenario}" style="font-size: 0.8rem; padding: 4px 8px;">
+            <input type="text" id="ecBehavior_${index}" class="form-control" value="${ec.expected_behavior}" style="font-size: 0.8rem; padding: 4px 8px; color: var(--text-muted);">
+            <input type="hidden" id="ecId_${index}" value="${ec.id}">
+          </div>
+        `;
+        ecContainer.appendChild(item);
+      });
+      container.appendChild(ecContainer);
+
+      document.getElementById('checkpoint1Modal').style.display = 'flex';
+    }
+
+    // Stage 2 Trigger: Proceed to Figma Audit
+    async function proceedToFigmaAudit() {
+      const figmaToken = document.getElementById('figmaAccountSelect').value;
+      const figmaUrl = document.getElementById('figmaUrl').value.trim();
+
+      if (!figmaToken) {
+        openErrorModal('Configuration Warning', 'Please configure and select a Figma Account token first.');
+        return;
+      }
+      if (!figmaUrl) {
+        openErrorModal('Input Validation Error', 'Please enter your Figma URL path.');
+        return;
+      }
+
+      // Rebuild matrix JSON from inputs
+      const domain = document.getElementById('chkDomain').value.trim();
+      const happy_paths = document.getElementById('chkHappyPaths').value.split('\n').map(l => l.trim()).filter(Boolean);
+      const explicit_business_rules = document.getElementById('chkRules').value.split('\n').map(l => l.trim()).filter(Boolean);
+      
+      const inferred_edge_cases = [];
+      extractedMatrix.inferred_edge_cases.forEach((ec, index) => {
+        const checked = document.getElementById(`ecCheck_${index}`).checked;
+        if (checked) {
+          inferred_edge_cases.push({
+            id: document.getElementById(`ecId_${index}`).value,
+            scenario: document.getElementById(`ecScenario_${index}`).value.trim(),
+            expected_behavior: document.getElementById(`ecBehavior_${index}`).value.trim()
+          });
+        }
+      });
+
+      const updatedMatrix = { domain, happy_paths, explicit_business_rules, inferred_edge_cases };
+
+      // Close Checklist modal and open progress loader overlay
+      closeCheckpoint1Modal();
+      const overlay = document.getElementById('progressOverlay');
+      overlay.style.display = 'flex';
+      
+      setStepState('step1', 'completed');
+      setStepState('step2', 'completed');
+      setStepState('step3', 'active');
+      document.getElementById('currentStepText').textContent = 'Fetching figma frames and mapping user prototype paths...';
+      showToast('Stage 2: Commencing Figma Graph Parsing', 'success');
+
+      try {
+        await delay(1000);
+        setStepState('step3', 'completed');
+        setStepState('step4', 'active');
+        document.getElementById('currentStepText').textContent = 'Running Compliance, Coverage and UX Heuristic comparisons...';
+        showToast('Stage 2: Commencing 3-Layer Audits', 'success');
+
+        const payload = { matrix: updatedMatrix, figma_url: figmaUrl, figma_token: figmaToken };
+        const res = await fetch('/api/audit/run-figma-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.error || 'Audit logic processing crashed.');
+        }
+
+        const session = await res.json();
+        overlay.style.display = 'none';
+        resetProgressSteps();
+
+        // Render final outputs
+        renderReport(session.report);
+        renderActionableCards(session.report);
+        switchTab('report');
+        showToast('Compliance and usability audit finished!', 'success');
+        fetchHistory();
+
+      } catch (err) {
+        overlay.style.display = 'none';
+        resetProgressSteps();
+        openErrorModal('Pipeline Crash', err.message || 'Audit runner request failed.');
+      }
+    }
+
     function setStepState(stepId, state) {
       const el = document.getElementById(stepId);
       el.classList.remove('active', 'completed');

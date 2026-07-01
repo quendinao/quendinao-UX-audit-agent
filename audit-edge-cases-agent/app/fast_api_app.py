@@ -21,7 +21,7 @@ import uuid
 
 import google.auth
 import requests
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from google.adk.cli.fast_api import get_fast_api_app
@@ -64,7 +64,6 @@ def call_llm(
     model: str, api_key: str, system_instruction: str, user_prompt: str
 ) -> str:
     if "gemini" in model.lower():
-        # Auto-resolve gemini model names
         model_name = "gemini-2.5-flash" if "2.5" in model else "gemini-1.5-flash"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         payload = {
@@ -239,31 +238,35 @@ def delete_history_session(session_id: str):
     return {"status": "success"}
 
 
-# Core Audit Pipeline Endpoint
-@app.post("/api/audit")
-async def run_audit_endpoint(request: Request):
-    data = await request.json()
-    prd_text = data.get("prd_text", "").strip()
-    figma_url = data.get("figma_url", "").strip()
-    figma_token = data.get("figma_token", "").strip()
-    model_name = data.get("model_name", "gemini-1.5-flash").strip()
-    api_key = data.get("api_key", "").strip()
+# Split Endpoint Stage 1: Document Extract Rules Matrix
+@app.post("/api/audit/extract-matrix")
+async def extract_matrix_endpoint(
+    file: UploadFile = File(None),
+    prd_text: str = Form(None),
+    model_name: str = Form("gemini-1.5-flash"),
+    api_key: str = Form(""),
+):
+    os.makedirs("storage", exist_ok=True)
+    raw_prd_path = None
 
-    if not prd_text or not figma_url or not figma_token:
+    if file:
+        filename = file.filename or "raw_prd.txt"
+        ext = os.path.splitext(filename)[1].lower()
+        raw_prd_path = f"storage/raw_prd{ext}"
+        with open(raw_prd_path, "wb") as f:
+            f.write(await file.read())
+    elif prd_text:
+        # User pasted markdown text directly
+        raw_prd_path = "storage/raw_prd.md"
+        with open(raw_prd_path, "w", encoding="utf-8") as f:
+            f.write(prd_text)
+    else:
         return JSONResponse(
             status_code=400,
-            content={
-                "error": "Missing required fields: prd_text, figma_url, figma_token"
-            },
+            content={"error": "Either requirement file or text must be provided"},
         )
 
-    os.makedirs("storage", exist_ok=True)
-
-    # Step 1: Save & Sanitize input requirements doc
-    raw_prd_path = "storage/raw_prd.txt"
-    with open(raw_prd_path, "w", encoding="utf-8") as f:
-        f.write(prd_text)
-
+    # Run sanitizer
     try:
         subprocess.run(
             ["python", "scripts/sanitizer.py", "--input", raw_prd_path], check=True
@@ -273,12 +276,11 @@ async def run_audit_endpoint(request: Request):
             status_code=500, content={"error": f"PII/Secret sanitization failed: {e!s}"}
         )
 
-    # Read sanitized PRD content
     sanitized_prd_path = "storage/sanitized_prd.txt"
     with open(sanitized_prd_path, encoding="utf-8") as f:
         sanitized_content = f.read()
 
-    # Step 2: Call LLM to extract Happy Paths, Business Rules, and Edge Cases
+    # Call LLM to extract Happy Paths, Business Rules, and Edge Cases
     try:
         matrix_str = call_llm(
             model=model_name,
@@ -295,12 +297,36 @@ async def run_audit_endpoint(request: Request):
             content={"error": f"AI PRD Matrix extraction failed: {e!s}"},
         )
 
+    # Save required_business_matrix.json
     matrix_path = "storage/required_business_matrix.json"
     with open(matrix_path, "w", encoding="utf-8") as f:
         json.dump(matrix_json, f, indent=2)
 
-    # Step 3: Run Figma UI Graph Parser
+    return matrix_json
+
+
+# Split Endpoint Stage 2: Audit Figma and Produce Report
+@app.post("/api/audit/run-figma-audit")
+async def run_figma_audit_endpoint(request: Request):
+    data = await request.json()
+    matrix = data.get("matrix", {})
+    figma_url = data.get("figma_url", "").strip()
+    figma_token = data.get("figma_token", "").strip()
+
+    if not matrix or not figma_url or not figma_token:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Missing figma_url, figma_token or matrix"},
+        )
+
+    # Save the user-modified matrix
+    matrix_path = "storage/required_business_matrix.json"
+    with open(matrix_path, "w", encoding="utf-8") as f:
+        json.dump(matrix, f, indent=2)
+
+    # Run Figma UI Graph Parser
     try:
+        os.environ["FIGMA_ACCESS_TOKEN"] = figma_token
         subprocess.run(
             [
                 "python",
@@ -318,7 +344,7 @@ async def run_audit_endpoint(request: Request):
             content={"error": f"Figma REST API extraction failed: {e!s}"},
         )
 
-    # Step 4: Run 3-Layer Auditor Logic
+    # Run 3-Layer Auditor Logic
     try:
         subprocess.run(["python", "scripts/auditor_logic.py"], check=True)
     except Exception as e:
@@ -332,7 +358,7 @@ async def run_audit_endpoint(request: Request):
     with open("audit_report.md", encoding="utf-8") as f:
         report = f.read()
 
-    # Load and save to history database
+    # Save to history
     history_path = "storage/audit_history.json"
     history = []
     if os.path.exists(history_path):
@@ -346,10 +372,9 @@ async def run_audit_endpoint(request: Request):
     session = {
         "id": session_id,
         "timestamp": datetime.datetime.now().isoformat(),
-        "domain": matrix_json.get("domain", "App Audit"),
+        "domain": matrix.get("domain", "App Audit"),
         "figma_url": figma_url,
-        "prd_text": prd_text,
-        "matrix": matrix_json,
+        "matrix": matrix,
         "ui_graph": ui_graph,
         "report": report,
     }
@@ -358,6 +383,37 @@ async def run_audit_endpoint(request: Request):
         json.dump(history, f, indent=2)
 
     return session
+
+
+# Ignore Issue / Arbitration Endpoint (TC-006)
+@app.post("/api/audit/ignore-issue")
+async def ignore_issue_endpoint(request: Request):
+    data = await request.json()
+    issue_text = data.get("issue_text", "").strip()
+    if not issue_text:
+        return JSONResponse(status_code=400, content={"error": "Missing issue_text"})
+
+    ignored_path = "storage/ignored_decisions.json"
+    ignored = []
+    if os.path.exists(ignored_path):
+        try:
+            with open(ignored_path, encoding="utf-8") as f:
+                ignored = json.load(f)
+        except Exception:
+            ignored = []
+
+    if issue_text not in ignored:
+        ignored.append(issue_text)
+        with open(ignored_path, "w", encoding="utf-8") as f:
+            json.dump(ignored, f, indent=2)
+
+    # Re-run auditor logic to regenerate markdown report with the ignored issue omitted
+    try:
+        subprocess.run(["python", "scripts/auditor_logic.py"], check=True)
+    except Exception:
+        pass
+
+    return {"status": "success", "ignored": ignored}
 
 
 @app.post("/feedback")
