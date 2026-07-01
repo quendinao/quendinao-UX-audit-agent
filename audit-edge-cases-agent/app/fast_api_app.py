@@ -14,13 +14,17 @@
 
 import datetime
 import json
+import logging
 import os
 import re
 import subprocess
+import sys
 import uuid
 
 import google.auth
+import google.auth.exceptions
 import requests
+from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,10 +34,22 @@ from google.cloud import logging as google_cloud_logging
 from app.app_utils.telemetry import setup_telemetry
 from app.app_utils.typing import Feedback
 
-setup_telemetry()
-_, project_id = google.auth.default()
-logging_client = google_cloud_logging.Client()
-logger = logging_client.logger(__name__)
+load_dotenv()
+
+try:
+    setup_telemetry()
+    _, project_id = google.auth.default()
+    logging_client = google_cloud_logging.Client()
+    logger = logging_client.logger(__name__)
+except google.auth.exceptions.DefaultCredentialsError:
+    logger = logging.getLogger(__name__)
+    if not hasattr(logger, "log_struct"):
+
+        def log_struct(info, severity="INFO"):
+            logger.info(f"[{severity}] {info}")
+
+        logger.log_struct = log_struct
+
 allow_origins = (
     os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 )
@@ -47,22 +63,70 @@ session_service_uri = None
 
 artifact_service_uri = f"gs://{logs_bucket_name}" if logs_bucket_name else None
 
+# Check if GCP credentials are valid for Cloud telemetry
+otel_to_cloud = True
+try:
+    google.auth.default()
+except google.auth.exceptions.DefaultCredentialsError:
+    otel_to_cloud = False
+
 app: FastAPI = get_fast_api_app(
     agents_dir=AGENT_DIR,
     web=True,
     artifact_service_uri=artifact_service_uri,
     allow_origins=allow_origins,
     session_service_uri=session_service_uri,
-    otel_to_cloud=True,
+    otel_to_cloud=otel_to_cloud,
 )
+
 app.title = "audit-edge-cases-agent"
 app.description = "API for interacting with the Agent audit-edge-cases-agent"
 
 
 # LLM call helper function for multiple model providers
 def call_llm(
-    model: str, api_key: str, system_instruction: str, user_prompt: str
+    model: str,
+    api_key: str,
+    system_instruction: str,
+    user_prompt: str,
+    custom_base_url: str | None = None,
 ) -> str:
+    if custom_base_url:
+        url = f"{custom_base_url.rstrip('/')}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": model,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        res = requests.post(url, headers=headers, json=payload, timeout=30)
+        try:
+            res.raise_for_status()
+        except requests.exceptions.HTTPError as he:
+            raise Exception(
+                f"HTTP Error {res.status_code} from proxy: {res.text}"
+            ) from he
+
+        try:
+            res_json = res.json()
+        except Exception as je:
+            raise Exception(
+                f"Failed to parse JSON response from proxy. Status: {res.status_code}. Raw response: {res.text[:500]}"
+            ) from je
+
+        try:
+            return res_json["choices"][0]["message"]["content"]
+        except Exception as ke:
+            raise Exception(
+                f"Unexpected response structure from proxy. Status: {res.status_code}. Response: {res_json}"
+            ) from ke
+
     if "gemini" in model.lower():
         model_name = "gemini-2.5-flash" if "2.5" in model else "gemini-1.5-flash"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
@@ -245,6 +309,7 @@ async def extract_matrix_endpoint(
     prd_text: str = Form(None),
     model_name: str = Form("gemini-1.5-flash"),
     api_key: str = Form(""),
+    custom_base_url: str = Form(None),
 ):
     os.makedirs("storage", exist_ok=True)
     raw_prd_path = None
@@ -269,7 +334,8 @@ async def extract_matrix_endpoint(
     # Run sanitizer
     try:
         subprocess.run(
-            ["python", "scripts/sanitizer.py", "--input", raw_prd_path], check=True
+            [sys.executable, "scripts/sanitizer.py", "--input", raw_prd_path],
+            check=True,
         )
     except Exception as e:
         return JSONResponse(
@@ -287,6 +353,7 @@ async def extract_matrix_endpoint(
             api_key=api_key,
             system_instruction=EXTRACT_SYSTEM_PROMPT,
             user_prompt=sanitized_content,
+            custom_base_url=custom_base_url,
         )
         matrix_str = re.sub(r"^```json\s*", "", matrix_str.strip())
         matrix_str = re.sub(r"\s*```$", "", matrix_str)
@@ -329,7 +396,7 @@ async def run_figma_audit_endpoint(request: Request):
         os.environ["FIGMA_ACCESS_TOKEN"] = figma_token
         subprocess.run(
             [
-                "python",
+                sys.executable,
                 "scripts/ui_parser.py",
                 "--url",
                 figma_url,
@@ -346,7 +413,7 @@ async def run_figma_audit_endpoint(request: Request):
 
     # Run 3-Layer Auditor Logic
     try:
-        subprocess.run(["python", "scripts/auditor_logic.py"], check=True)
+        subprocess.run([sys.executable, "scripts/auditor_logic.py"], check=True)
     except Exception as e:
         return JSONResponse(
             status_code=500, content={"error": f"Usability Auditor check failed: {e!s}"}
@@ -357,6 +424,14 @@ async def run_figma_audit_endpoint(request: Request):
         ui_graph = json.load(f)
     with open("audit_report.md", encoding="utf-8") as f:
         report = f.read()
+
+    issues = []
+    if os.path.exists("storage/audit_issues.json"):
+        try:
+            with open("storage/audit_issues.json", encoding="utf-8") as f:
+                issues = json.load(f)
+        except Exception:
+            issues = []
 
     # Save to history
     history_path = "storage/audit_history.json"
@@ -377,6 +452,7 @@ async def run_figma_audit_endpoint(request: Request):
         "matrix": matrix,
         "ui_graph": ui_graph,
         "report": report,
+        "issues": issues,
     }
     history.append(session)
     with open(history_path, "w", encoding="utf-8") as f:
@@ -409,7 +485,7 @@ async def ignore_issue_endpoint(request: Request):
 
     # Re-run auditor logic to regenerate markdown report with the ignored issue omitted
     try:
-        subprocess.run(["python", "scripts/auditor_logic.py"], check=True)
+        subprocess.run([sys.executable, "scripts/auditor_logic.py"], check=True)
     except Exception:
         pass
 

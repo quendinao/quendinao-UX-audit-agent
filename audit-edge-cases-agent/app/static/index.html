@@ -338,13 +338,13 @@
 
     /* Markdown Report rendering styling */
     .report-container {
-      max-width: 1000px;
+      max-width: 1200px;
       margin: 0 auto;
     }
 
     .report-grid {
       display: grid;
-      grid-template-columns: 1.3fr 0.7fr;
+      grid-template-columns: 1.2fr 0.8fr;
       gap: 24px;
     }
 
@@ -608,6 +608,69 @@
       flex-direction: column;
       gap: 4px;
     }
+
+    /* Interactive Figma Screens Map styling */
+    .figma-screen-wrapper {
+      position: relative;
+      display: inline-block;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      background: #05070a;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      max-width: 320px;
+    }
+
+    .figma-screen-img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background-color: var(--danger);
+      color: white;
+      font-weight: bold;
+      font-size: 14px;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6), 0 0 0 3px rgba(255, 255, 255, 0.2);
+      transform: translate(-50%, -50%);
+      transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 100;
+    }
+
+    .hotspot-pin:hover {
+      transform: translate(-50%, -50%) scale(1.2);
+      box-shadow: 0 0 15px rgba(0,0,0,0.8), 0 0 0 5px rgba(255, 255, 255, 0.4);
+    }
+
+    .hotspot-pin.warning {
+      background-color: var(--warning);
+    }
+
+    .hotspot-tooltip {
+      position: absolute;
+      background: rgba(10, 15, 25, 0.95);
+      border: 1px solid var(--card-border);
+      padding: 10px 14px;
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 0.775rem;
+      max-width: 240px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.7);
+      z-index: 1000;
+      pointer-events: none;
+      display: none;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -805,6 +868,11 @@
     <!-- Tab Report Content -->
     <div class="tab-content" id="contentReport">
       <div class="report-container">
+        <!-- Interactive Figma Layout Visual Flow Map (TC-003 & Coordinates) -->
+        <div class="glass-card" id="figmaVisualFlow" style="margin-bottom: 24px; overflow-x: auto; white-space: nowrap; padding: 24px;">
+          <p style="color: var(--text-muted); text-align: center; padding: 20px 0;">Run an audit with figma image links to display the interactive layout hotspot pins here.</p>
+        </div>
+
         <div class="report-grid">
           <!-- Left side: Markdown Report -->
           <div class="glass-card">
@@ -812,7 +880,7 @@
               <p style="color: var(--text-muted); text-align: center; padding: 40px 0;">No report generated yet. Run a new audit to inspect findings.</p>
             </div>
           </div>
-          <!-- Right side: Actionable Issue Cards (Arbitration / TC-006) -->
+          <!-- Right side: Actionable UI Cards (Arbitration / TC-006) -->
           <div>
             <h3 style="font-size: 1rem; margin-bottom: 16px; font-weight: 600;">Actionable UI Cards</h3>
             <div id="actionableCardsList">
@@ -829,6 +897,8 @@
     let figmaAccounts = [];
     let currentInputMode = 'paste'; // paste | upload
     let extractedMatrix = null;
+    let activeSession = null;
+    let tooltipEl = null;
 
     // Load credentials and accounts on startup
     window.onload = function() {
@@ -970,8 +1040,10 @@
         const res = await fetch(`/api/history/${id}`);
         if (!res.ok) throw new Error();
         const session = await res.json();
+        activeSession = session;
         renderReport(session.report);
         renderActionableCards(session.report);
+        renderFigmaVisualFlow(session);
         switchTab('report');
         showToast(`Loaded report: ${session.domain}`, 'success');
       } catch (err) {
@@ -992,10 +1064,116 @@
       }
     }
 
-    // Render report and cards
+    // Render report, cards, and interactive hotspots map
     function renderReport(mdText) {
       const container = document.getElementById('reportMarkdown');
       container.innerHTML = marked.parse(mdText);
+    }
+
+    function renderFigmaVisualFlow(session) {
+      const container = document.getElementById('figmaVisualFlow');
+      container.innerHTML = '';
+      
+      const screensWithImages = (session.ui_graph?.screens || []).filter(s => s.image_url);
+      
+      if (screensWithImages.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 20px 0;">No visual Figma screen images available. Verify access permissions or connection URL.</p>';
+        return;
+      }
+      
+      const title = document.createElement('h3');
+      title.style.fontSize = '1.05rem';
+      title.style.marginBottom = '16px';
+      title.style.fontWeight = '600';
+      title.style.color = 'var(--text-main)';
+      title.textContent = 'Interactive Figma Flow & Visual Hotspots';
+      container.appendChild(title);
+      
+      const flexContainer = document.createElement('div');
+      flexContainer.style.display = 'flex';
+      flexContainer.style.gap = '24px';
+      flexContainer.style.overflowX = 'auto';
+      flexContainer.style.paddingBottom = '12px';
+      
+      screensWithImages.forEach(screen => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'figma-screen-wrapper';
+        
+        const img = document.createElement('img');
+        img.src = screen.image_url;
+        img.className = 'figma-screen-img';
+        wrapper.appendChild(img);
+        
+        // Add Screen Label Tag
+        const tag = document.createElement('div');
+        tag.style.position = 'absolute';
+        tag.style.top = '10px';
+        tag.style.left = '10px';
+        tag.style.background = 'rgba(0, 0, 0, 0.75)';
+        tag.style.padding = '3px 8px';
+        tag.style.borderRadius = '4px';
+        tag.style.fontSize = '0.7rem';
+        tag.style.fontWeight = '600';
+        tag.style.color = 'white';
+        tag.style.zIndex = '5';
+        tag.style.pointerEvents = 'none';
+        tag.textContent = screen.name;
+        wrapper.appendChild(tag);
+        
+        // Overlay Hotspot Pins for this Screen
+        const screenIssues = (session.issues || []).filter(iss => iss.screen_id === screen.screen_id);
+        const w = screen.width || 375;
+        const h = screen.height || 812;
+        
+        screenIssues.forEach(issue => {
+          if (issue.x === null || issue.y === null) return;
+          
+          const pin = document.createElement('div');
+          pin.className = `hotspot-pin ${issue.severity === 'warning' ? 'warning' : ''}`;
+          
+          const leftPct = (issue.x / w) * 100;
+          const topPct = (issue.y / h) * 100;
+          
+          pin.style.left = `${leftPct}%`;
+          pin.style.top = `${topPct}%`;
+          pin.innerHTML = '!';
+          
+          // Tooltip on Hover
+          pin.onmouseenter = (e) => showTooltip(e, issue.text);
+          pin.onmouseleave = hideTooltip;
+          
+          // Toast trigger on Click
+          pin.onclick = () => {
+            showToast(issue.text, issue.severity === 'warning' ? 'warning' : 'error');
+          };
+          
+          wrapper.appendChild(pin);
+        });
+        
+        flexContainer.appendChild(wrapper);
+      });
+      
+      container.appendChild(flexContainer);
+    }
+
+    function showTooltip(e, text) {
+      if (!tooltipEl) {
+        tooltipEl = document.createElement('div');
+        tooltipEl.className = 'hotspot-tooltip';
+        document.body.appendChild(tooltipEl);
+      }
+      tooltipEl.textContent = text;
+      tooltipEl.style.display = 'block';
+      
+      const rect = e.target.getBoundingClientRect();
+      tooltipEl.style.left = `${rect.left + window.scrollX + 24}px`;
+      tooltipEl.style.top = `${rect.top + window.scrollY - 12}px`;
+    }
+
+    function hideTooltip() {
+      if (tooltipEl) {
+        tooltipEl.style.display = 'none';
+      }
     }
 
     function renderActionableCards(mdText) {
@@ -1065,14 +1243,12 @@
         if (res.ok) {
           showToast('Issue marked as Intentional. Suppressing...', 'warning');
           // Reload report files
-          const data = await res.json();
-          // Reload final file outputs (e.g. re-read audit_report.md)
-          const reportRes = await fetch('/api/history');
-          const history = await reportRes.json();
+          const historyRes = await fetch('/api/history');
+          const history = await historyRes.json();
           if (history.length > 0) {
-            // Re-fetch the detailed session info
-            const latestSessionId = history[history.length - 1].id;
-            loadSessionDetail(latestSessionId);
+            // Re-fetch the detailed session info for active session
+            const activeSessionId = activeSession ? activeSession.id : history[history.length - 1].id;
+            loadSessionDetail(activeSessionId);
           }
         }
       } catch (err) {
@@ -1309,12 +1485,14 @@
         }
 
         const session = await res.json();
+        activeSession = session;
         overlay.style.display = 'none';
         resetProgressSteps();
 
         // Render final outputs
         renderReport(session.report);
         renderActionableCards(session.report);
+        renderFigmaVisualFlow(session);
         switchTab('report');
         showToast('Compliance and usability audit finished!', 'success');
         fetchHistory();
