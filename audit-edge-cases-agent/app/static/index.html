@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vibe Audit Dashboard - Figma UI & Edge Case Auditor</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- MarkedJS for rendering Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    /* Global Styles */
+    :root {
+      --bg-color: hsl(222, 25%, 10%);
+      --card-bg: hsla(222, 25%, 14%, 0.7);
+      --card-border: hsla(222, 20%, 25%, 0.4);
+      --accent: hsl(252, 90%, 65%);
+      --accent-glow: hsla(252, 90%, 65%, 0.25);
+      --success: hsl(142, 70%, 50%);
+      --warning: hsl(38, 92%, 50%);
+      --danger: hsl(350, 80%, 55%);
+      --text-main: hsl(210, 20%, 95%);
+      --text-muted: hsl(215, 15%, 70%);
+      --sidebar-width: 320px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: hsla(222, 20%, 30%, 0.5);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: hsla(222, 20%, 40%, 0.8);
+    }
+
+    /* Layout structure */
+    .sidebar {
+      width: var(--sidebar-width);
+      background-color: hsla(222, 25%, 8%, 0.95);
+      border-right: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Sidebar Content styling */
+    .sidebar-header {
+      padding: 24px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sidebar-header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #fff 30%, var(--text-muted) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-section {
+      padding: 24px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .sidebar-section-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      font-weight: 600;
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .form-control {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.875rem;
+      transition: all 0.2s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+      width: 100%;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: white;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      background-color: hsl(252, 90%, 70%);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: hsla(222, 20%, 25%, 0.5);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background-color: hsla(222, 20%, 30%, 0.8);
+    }
+
+    .btn-danger {
+      background-color: var(--danger);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background-color: hsl(350, 80%, 60%);
+    }
+
+    /* Account Manager List */
+    .account-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+    }
+
+    .account-item-delete {
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    /* History list */
+    .history-item {
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .history-item .history-title {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .history-item .history-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Header in Main workspace */
+    .main-header {
+      padding: 24px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 12px;
+    }
+
+    .tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .tab.active {
+      color: var(--text-main);
+      background-color: hsla(222, 20%, 25%, 0.6);
+      border: 1px solid var(--card-border);
+    }
+
+    /* Tab Contents */
+    .tab-content {
+      flex: 1;
+      padding: 32px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Glassmorphic Grid and Cards */
+    .grid-container {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 24px;
+      backdrop-filter: blur(12px);
+    }
+
+    /* Markdown Report rendering styling */
+    .report-container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .report-view {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: var(--text-main);
+    }
+
+    .report-view h1, .report-view h2, .report-view h3 {
+      margin-top: 24px;
+      margin-bottom: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .report-view h1 { font-size: 1.75rem; border-bottom: 1px solid var(--card-border); padding-bottom: 8px; }
+    .report-view h2 { font-size: 1.35rem; }
+    .report-view h3 { font-size: 1.1rem; }
+
+    .report-view ul, .report-view ol {
+      margin-left: 20px;
+      margin-bottom: 16px;
+    }
+
+    .report-view li {
+      margin-bottom: 6px;
+    }
+
+    .report-view p {
+      margin-bottom: 16px;
+    }
+
+    .report-view code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .report-view pre {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+      border: 1px solid var(--card-border);
+    }
+
+    .report-view pre code {
+      padding: 0;
+      background: none;
+    }
+
+    /* UI Progress overlay style */
+    .progress-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(10, 15, 25, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--card-border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .progress-steps {
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .progress-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      padding: 12px;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .progress-step.active {
+      color: var(--text-main);
+      border-color: var(--accent);
+      background: rgba(252, 90, 65, 0.05);
+    }
+
+    .progress-step.completed {
+      color: var(--success);
+      border-color: var(--success);
+      background: rgba(142, 70, 50, 0.05);
+    }
+
+    .progress-step-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: bold;
+    }
+
+    /* SnackBar Toast Notifications styling */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+    }
+
+    .toast {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 12px 20px;
+      border-radius: 8px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-main);
+      font-size: 0.875rem;
+      transform: translateY(100px);
+      opacity: 0;
+      animation: slide-in 0.3s forwards ease;
+    }
+
+    @keyframes slide-in {
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .toast.success { border-left: 4px solid var(--success); }
+    .toast.warning { border-left: 4px solid var(--warning); }
+    .toast.error { border-left: 4px solid var(--danger); }
+
+    /* Modal dialog styling */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal {
+      width: 500px;
+      max-width: 90%;
+      background: var(--bg-color);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--danger);
+    }
+
+    .modal-body {
+      padding: 20px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.25rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Error Modal Overlay -->
+  <div class="modal-overlay" id="errorModalOverlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Critical Error Encountered</h3>
+        <button class="close-btn" onclick="closeErrorModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modalMessage">
+        An error message goes here.
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeErrorModal()" style="width: auto;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="progress-overlay" id="progressOverlay">
+    <div class="spinner"></div>
+    <div style="text-align: center;">
+      <h2 style="font-size: 1.25rem; margin-bottom: 8px;">Running UI Design Audit</h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);" id="currentStepText">Processing pipeline stages...</p>
+    </div>
+    <div class="progress-steps">
+      <div class="progress-step" id="step1">
+        <div class="progress-step-icon">1</div>
+        <div>PII / Secret Sanitization</div>
+      </div>
+      <div class="progress-step" id="step2">
+        <div class="progress-step-icon">2</div>
+        <div>Happy Paths & Edge Case Logic Extraction</div>
+      </div>
+      <div class="progress-step" id="step3">
+        <div class="progress-step-icon">3</div>
+        <div>Figma Screen Topology Mapping</div>
+      </div>
+      <div class="progress-step" id="step4">
+        <div class="progress-step-icon">4</div>
+        <div>3-Layer Usability Heuristics Audit</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">A</div>
+      <h1>Vibe Auditor</h1>
+    </div>
+
+    <!-- API Keys Setup -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">Model Credentials</div>
+      <div class="form-group">
+        <label for="geminiKey">Gemini API Key</label>
+        <input type="password" id="geminiKey" class="form-control" placeholder="Enter key..." onchange="saveApiKey('gemini')">
+      </div>
+      <div class="form-group">
+        <label for="openaiKey">OpenAI API Key</label>
+        <input type="password" id="openaiKey" class="form-control" placeholder="Enter key..." onchange="saveApiKey('openai')">
+      </div>
+      <div class="form-group">
+        <label for="anthropicKey">Anthropic API Key</label>
+        <input type="password" id="anthropicKey" class="form-control" placeholder="Enter key..." onchange="saveApiKey('anthropic')">
+      </div>
+    </div>
+
+    <!-- Figma Accounts -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">Figma Accounts</div>
+      <div id="figmaAccountsList"></div>
+      
+      <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 16px; margin-top: 16px;">
+        <div class="form-group">
+          <input type="text" id="newAccountLabel" class="form-control" placeholder="Account label (e.g. Work)" style="margin-bottom: 8px;">
+          <input type="password" id="newAccountToken" class="form-control" placeholder="Personal Access Token">
+        </div>
+        <button class="btn btn-secondary" onclick="addFigmaAccount()">Add Account</button>
+      </div>
+    </div>
+
+    <!-- History list -->
+    <div class="sidebar-section" style="flex: 1; border-bottom: none;">
+      <div class="sidebar-section-title">Audit History</div>
+      <div id="historyList">
+        <p style="font-size: 0.8rem; color: var(--text-muted); text-align: center; margin-top: 20px;">No audits recorded.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="main-content">
+    <div class="main-header">
+      <div class="tabs">
+        <div class="tab active" id="tabAudit" onclick="switchTab('audit')">New Audit</div>
+        <div class="tab" id="tabReport" onclick="switchTab('report')">Report Viewer</div>
+      </div>
+      <div style="font-size: 0.8rem; color: var(--text-muted);">
+        Connected to Workspace: <code>audit-edge-cases-agent</code>
+      </div>
+    </div>
+
+    <!-- Tab Audit Content -->
+    <div class="tab-content active" id="contentAudit">
+      <div class="grid-container">
+        <!-- Input section -->
+        <div class="glass-card">
+          <h2 style="font-size: 1.1rem; margin-bottom: 20px; font-weight: 600;">Configure Audit Parameters</h2>
+          
+          <div class="form-group">
+            <label for="figmaAccountSelect">Figma Account Access Token</label>
+            <select id="figmaAccountSelect" class="form-control"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="figmaUrl">Figma Prototype/Design Link</label>
+            <input type="text" id="figmaUrl" class="form-control" placeholder="https://www.figma.com/design/..." style="font-family: 'JetBrains Mono', monospace;">
+          </div>
+
+          <div class="form-group">
+            <label for="aiModelSelect">Audit Engine Model</label>
+            <select id="aiModelSelect" class="form-control">
+              <option value="gemini-1.5-flash">Gemini 1.5 Flash (Recommended)</option>
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gpt-4o-mini">GPT-4o Mini</option>
+              <option value="gpt-4o">GPT-4o</option>
+              <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 24px;">
+            <label for="prdText">Product Requirements Document (PRD)</label>
+            <textarea id="prdText" class="form-control" rows="12" placeholder="Paste your BA document / user story requirements here..."></textarea>
+          </div>
+
+          <button class="btn btn-primary" onclick="startAudit()">Execute Compliance Audit</button>
+        </div>
+
+        <!-- Helper guide / sidebar -->
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+          <div class="glass-card" style="font-size: 0.875rem;">
+            <h3 style="font-size: 1rem; margin-bottom: 12px; font-weight: 600;">How it works</h3>
+            <p style="margin-bottom: 12px; color: var(--text-muted); line-height: 1.5;">
+              This audit engine parses your PRD and auto-detects hidden exceptions or edge cases that might have been overlooked.
+            </p>
+            <p style="color: var(--text-muted); line-height: 1.5;">
+              Next, it fetches your Figma layout tree, resolves interactive transitions, and runs a compliance mapping logic across three verification layers.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab Report Content -->
+    <div class="tab-content" id="contentReport">
+      <div class="report-container">
+        <div class="glass-card">
+          <div id="reportMarkdown" class="report-view">
+            <p style="color: var(--text-muted); text-align: center; padding: 40px 0;">No report generated yet. Configure and run a new audit to inspect findings.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global State
+    let figmaAccounts = [];
+    let currentSession = null;
+
+    // Load credentials and accounts on startup
+    window.onload = function() {
+      loadSavedKeys();
+      fetchFigmaAccounts();
+      fetchHistory();
+    };
+
+    // Load API Keys from localStorage
+    function loadSavedKeys() {
+      document.getElementById('geminiKey').value = localStorage.getItem('key_gemini') || '';
+      document.getElementById('openaiKey').value = localStorage.getItem('key_openai') || '';
+      document.getElementById('anthropicKey').value = localStorage.getItem('key_anthropic') || '';
+    }
+
+    // Save individual API keys
+    function saveApiKey(provider) {
+      const val = document.getElementById(`${provider}Key`).value.trim();
+      localStorage.setItem(`key_${provider}`, val);
+      showToast(`Saved ${provider} API Key!`, 'success');
+    }
+
+    // Figma Account Management
+    async function fetchFigmaAccounts() {
+      try {
+        const res = await fetch('/api/figma-accounts');
+        figmaAccounts = await res.json();
+        renderFigmaAccounts();
+      } catch (err) {
+        showToast('Error loading Figma accounts', 'error');
+      }
+    }
+
+    function renderFigmaAccounts() {
+      const listEl = document.getElementById('figmaAccountsList');
+      const selectEl = document.getElementById('figmaAccountSelect');
+      listEl.innerHTML = '';
+      selectEl.innerHTML = '';
+
+      if (figmaAccounts.length === 0) {
+        listEl.innerHTML = '<p style="font-size: 0.8rem; color: var(--text-muted); text-align: center; margin: 10px 0;">No accounts added.</p>';
+        selectEl.innerHTML = '<option value="">-- No Accounts Configured --</option>';
+        return;
+      }
+
+      figmaAccounts.forEach(acc => {
+        // Render in sidebar list
+        const item = document.createElement('div');
+        item.className = 'account-item';
+        item.innerHTML = `
+          <span>${acc.label}</span>
+          <button class="account-item-delete" onclick="deleteFigmaAccount('${acc.id}')">Delete</button>
+        `;
+        listEl.appendChild(item);
+
+        // Render in run select
+        const opt = document.createElement('option');
+        opt.value = acc.token;
+        opt.textContent = acc.label;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    async function addFigmaAccount() {
+      const label = document.getElementById('newAccountLabel').value.trim();
+      const token = document.getElementById('newAccountToken').value.trim();
+
+      if (!label || !token) {
+        showToast('Please fill out all fields', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/figma-accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label, token })
+        });
+        if (res.ok) {
+          document.getElementById('newAccountLabel').value = '';
+          document.getElementById('newAccountToken').value = '';
+          showToast('Figma account added!', 'success');
+          fetchFigmaAccounts();
+        }
+      } catch (err) {
+        showToast('Failed to save account', 'error');
+      }
+    }
+
+    async function deleteFigmaAccount(id) {
+      if (!confirm('Are you sure you want to delete this account?')) return;
+      try {
+        const res = await fetch(`/api/figma-accounts/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Figma account deleted', 'success');
+          fetchFigmaAccounts();
+        }
+      } catch (err) {
+        showToast('Delete failed', 'error');
+      }
+    }
+
+    // History log fetching
+    async function fetchHistory() {
+      try {
+        const res = await fetch('/api/history');
+        const history = await res.json();
+        const listEl = document.getElementById('historyList');
+        listEl.innerHTML = '';
+
+        if (history.length === 0) {
+          listEl.innerHTML = '<p style="font-size: 0.8rem; color: var(--text-muted); text-align: center; margin-top: 20px;">No audits recorded.</p>';
+          return;
+        }
+
+        history.reverse().forEach(h => {
+          const card = document.createElement('div');
+          card.className = 'history-item';
+          card.onclick = () => loadSessionDetail(h.id);
+          card.innerHTML = `
+            <div class="history-title">${h.domain}</div>
+            <div class="history-meta">
+              <span>${new Date(h.timestamp).toLocaleDateString()}</span>
+              <span style="color: var(--accent); font-weight: 500;">View Report</span>
+            </div>
+          `;
+          listEl.appendChild(card);
+        });
+      } catch (err) {
+        console.error('Error fetching audit history:', err);
+      }
+    }
+
+    async function loadSessionDetail(id) {
+      try {
+        const res = await fetch(`/api/history/${id}`);
+        if (!res.ok) throw new Error();
+        const session = await res.json();
+        renderReport(session.report);
+        switchTab('report');
+        showToast(`Loaded report: ${session.domain}`, 'success');
+      } catch (err) {
+        showToast('Failed to load session details', 'error');
+      }
+    }
+
+    // Switch Tabs helper
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+      if (tabId === 'audit') {
+        document.getElementById('tabAudit').classList.add('active');
+        document.getElementById('contentAudit').classList.add('active');
+      } else {
+        document.getElementById('tabReport').classList.add('active');
+        document.getElementById('contentReport').classList.add('active');
+      }
+    }
+
+    // Render markdown report
+    function renderReport(mdText) {
+      const container = document.getElementById('reportMarkdown');
+      container.innerHTML = marked.parse(mdText);
+    }
+
+    // Toast alert builder
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.transform = 'translateY(100px)';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Error Modal controller
+    function openErrorModal(title, message) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').textContent = message;
+      document.getElementById('errorModalOverlay').style.display = 'flex';
+    }
+
+    function closeErrorModal() {
+      document.getElementById('errorModalOverlay').style.display = 'none';
+    }
+
+    // Audit execution pipeline triggering
+    async function startAudit() {
+      const figmaToken = document.getElementById('figmaAccountSelect').value;
+      const figmaUrl = document.getElementById('figmaUrl').value.trim();
+      const modelName = document.getElementById('aiModelSelect').value;
+      const prdText = document.getElementById('prdText').value.trim();
+
+      // UI validation
+      if (!figmaToken) {
+        openErrorModal('Configuration Warning', 'Please add a Figma account in the sidebar and select it before starting the audit.');
+        return;
+      }
+      if (!figmaUrl) {
+        openErrorModal('Input Validation Error', 'The Figma URL input field cannot be empty. Please paste your figma design/prototype link.');
+        return;
+      }
+      if (!prdText) {
+        openErrorModal('Input Validation Error', 'Please paste the requirements text or user story in the PRD text area.');
+        return;
+      }
+
+      // Check model key
+      let apiKey = '';
+      if (modelName.startsWith('gemini')) {
+        apiKey = localStorage.getItem('key_gemini') || '';
+      } else if (modelName.startsWith('gpt') || modelName.startsWith('o1')) {
+        apiKey = localStorage.getItem('key_openai') || '';
+      } else if (modelName.startsWith('claude')) {
+        apiKey = localStorage.getItem('key_anthropic') || '';
+      }
+
+      if (!apiKey) {
+        openErrorModal('API Key Missing', `Please configure and save the API Key for the selected model (${modelName}) in the sidebar credentials form.`);
+        return;
+      }
+
+      // Start loading sequence animation
+      const overlay = document.getElementById('progressOverlay');
+      overlay.style.display = 'flex';
+      
+      // Step 1: Sanitization
+      setStepState('step1', 'active');
+      document.getElementById('currentStepText').textContent = 'Removing credentials and confidential data from requirements...';
+      showToast('Phase 1: Document Sanitization Started', 'success');
+
+      // Add simple timeout for API safety
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        controller.abort();
+        overlay.style.display = 'none';
+        openErrorModal('Execution Timeout', 'The audit process exceeded 2 minutes. Verify your network connection and Figma file size.');
+      }, 120000);
+
+      try {
+        // We simulate intermediate pipeline states slightly for better UX visibility
+        await delay(1200);
+        setStepState('step1', 'completed');
+        setStepState('step2', 'active');
+        document.getElementById('currentStepText').textContent = 'Calling AI model to extract happy path flow and detect PRD gaps...';
+        showToast('Phase 2: Extracting Rules Matrix', 'success');
+
+        await delay(1000);
+        setStepState('step2', 'completed');
+        setStepState('step3', 'active');
+        document.getElementById('currentStepText').textContent = 'Fetching and processing Figma screens and connection logic...';
+        showToast('Phase 3: Figma Topology Mapping', 'success');
+
+        // Trigger real backend audit call
+        const payload = { prd_text: prdText, figma_url: figmaUrl, figma_token: figmaToken, model_name: modelName, api_key: apiKey };
+        const response = await fetch('/api/audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || 'Pipeline execution failed on the backend.');
+        }
+
+        setStepState('step3', 'completed');
+        setStepState('step4', 'active');
+        document.getElementById('currentStepText').textContent = 'Running graph compliance calculations and heuristic checks...';
+        showToast('Phase 4: Running 3-Layer Audits', 'success');
+        await delay(800);
+
+        const session = await response.json();
+        overlay.style.display = 'none';
+        resetProgressSteps();
+        
+        // Render report
+        renderReport(session.report);
+        switchTab('report');
+        showToast('Audit complete! View report details.', 'success');
+        fetchHistory();
+
+      } catch (err) {
+        clearTimeout(timeoutId);
+        overlay.style.display = 'none';
+        resetProgressSteps();
+        openErrorModal('Pipeline Crash', err.message || 'Network request failed. Please check the backend console output logs.');
+      }
+    }
+
+    // Helper step modifiers
+    function setStepState(stepId, state) {
+      const el = document.getElementById(stepId);
+      el.classList.remove('active', 'completed');
+      if (state === 'active') el.classList.add('active');
+      if (state === 'completed') el.classList.add('completed');
+    }
+
+    function resetProgressSteps() {
+      ['step1', 'step2', 'step3', 'step4'].forEach(id => {
+        document.getElementById(id).classList.remove('active', 'completed');
+      });
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+  </script>
+</body>
+</html>

@@ -46,7 +46,7 @@ def save_business_matrix(matrix_json_str: str) -> str:
 
 
 def run_ui_topology_analyzer(figma_url: str) -> str:
-    """Triggers figma-topology-analyzer script to connect to Figma MCP/API, trace prototype connections, and construct the actual UI Graph.
+    """Triggers figma-topology-analyzer script to connect to Figma REST API, trace prototype connections, and construct the actual UI Graph.
 
     Args:
         figma_url: The URL or ID of the Figma design file.
@@ -55,8 +55,9 @@ def run_ui_topology_analyzer(figma_url: str) -> str:
         A success message with the path of the actual UI Graph JSON.
     """
     try:
+        token = os.environ.get("FIGMA_ACCESS_TOKEN", "mock_token")
         result = subprocess.run(
-            ["python", "scripts/ui_parser.py"],
+            ["python", "scripts/ui_parser.py", "--url", figma_url, "--token", token],
             capture_output=True,
             text=True,
             check=True,

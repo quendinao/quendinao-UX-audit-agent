@@ -11,10 +11,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+import datetime
+import json
 import os
+import re
+import subprocess
+import uuid
 
 import google.auth
-from fastapi import FastAPI
+import requests
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from google.adk.cli.fast_api import get_fast_api_app
 from google.cloud import logging as google_cloud_logging
 
@@ -50,21 +59,318 @@ app.title = "audit-edge-cases-agent"
 app.description = "API for interacting with the Agent audit-edge-cases-agent"
 
 
+# LLM call helper function for multiple model providers
+def call_llm(
+    model: str, api_key: str, system_instruction: str, user_prompt: str
+) -> str:
+    if "gemini" in model.lower():
+        # Auto-resolve gemini model names
+        model_name = "gemini-2.5-flash" if "2.5" in model else "gemini-1.5-flash"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        payload = {
+            "contents": [{"parts": [{"text": user_prompt}]}],
+            "systemInstruction": {"parts": [{"text": system_instruction}]},
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+        res = requests.post(url, json=payload, timeout=30)
+        res.raise_for_status()
+        res_json = res.json()
+        return res_json["candidates"][0]["content"]["parts"][0]["text"]
+
+    elif "gpt" in model.lower() or "o1" in model.lower() or "o3" in model.lower():
+        url = "https://api.openai.com/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": model,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        res = requests.post(url, headers=headers, json=payload, timeout=30)
+        res.raise_for_status()
+        res_json = res.json()
+        return res_json["choices"][0]["message"]["content"]
+
+    elif "claude" in model.lower():
+        url = "https://api.anthropic.com/v1/messages"
+        headers = {
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": model,
+            "max_tokens": 4000,
+            "system": system_instruction,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+        res = requests.post(url, headers=headers, json=payload, timeout=30)
+        res.raise_for_status()
+        res_json = res.json()
+        return res_json["content"][0]["text"]
+
+    else:
+        raise ValueError(f"Unsupported model: {model}")
+
+
+# System prompt for PRD parser
+EXTRACT_SYSTEM_PROMPT = """You are an expert Business Analyst. Your task is to analyze the user's PRD/User Story requirements and structure it into a comprehensive business compliance matrix in JSON format.
+
+Specifically:
+1. Identify the explicit happy path flow stages.
+2. Identify all explicit business rules and system constraints.
+3. Perform Gap Detection: Think critically and infer potential edge cases (e.g. frozen status, daily limits, offline, invalid permissions) that are NOT explicitly mentioned in the PRD, but are standard requirements for this kind of application.
+
+You MUST respond ONLY with a raw JSON object matching this schema (no markdown blocks, no triple backticks, just raw JSON):
+{
+  "domain": "A concise name for the flow",
+  "happy_paths": [
+    "Step 1 -> Step 2 -> Step 3"
+  ],
+  "explicit_business_rules": [
+    "Rule 1 description",
+    "Rule 2 description"
+  ],
+  "inferred_edge_cases": [
+    {
+      "id": "EC-001",
+      "scenario": "Short description of the edge case",
+      "expected_behavior": "Expected system response or error handling"
+    }
+  ]
+}"""
+
+
+# Figma Accounts Management Endpoints
+@app.get("/api/figma-accounts")
+def get_figma_accounts():
+    path = "storage/figma_accounts.json"
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.post("/api/figma-accounts")
+async def save_figma_account(request: Request):
+    data = await request.json()
+    path = "storage/figma_accounts.json"
+    accounts = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            accounts = json.load(f)
+
+    account_id = data.get("id") or str(uuid.uuid4())
+    account = {
+        "id": account_id,
+        "label": data.get("label", "Unnamed Account"),
+        "token": data.get("token", ""),
+    }
+
+    accounts = [a for a in accounts if a["id"] != account_id]
+    accounts.append(account)
+
+    os.makedirs("storage", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(accounts, f, indent=2)
+    return {"status": "success", "account": account}
+
+
+@app.delete("/api/figma-accounts/{account_id}")
+def delete_figma_account(account_id: str):
+    path = "storage/figma_accounts.json"
+    if not os.path.exists(path):
+        return {"status": "success"}
+    with open(path, encoding="utf-8") as f:
+        accounts = json.load(f)
+    accounts = [a for a in accounts if a["id"] != account_id]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(accounts, f, indent=2)
+    return {"status": "success"}
+
+
+# Audit History Endpoints
+@app.get("/api/history")
+def get_history():
+    path = "storage/audit_history.json"
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        history = json.load(f)
+        return [
+            {
+                "id": h["id"],
+                "timestamp": h["timestamp"],
+                "domain": h["domain"],
+                "figma_url": h["figma_url"],
+            }
+            for h in history
+        ]
+
+
+@app.get("/api/history/{session_id}")
+def get_history_detail(session_id: str):
+    path = "storage/audit_history.json"
+    if not os.path.exists(path):
+        return JSONResponse(status_code=404, content={"error": "Session not found"})
+    with open(path, encoding="utf-8") as f:
+        history = json.load(f)
+    for h in history:
+        if h["id"] == session_id:
+            return h
+    return JSONResponse(status_code=404, content={"error": "Session not found"})
+
+
+@app.delete("/api/history/{session_id}")
+def delete_history_session(session_id: str):
+    path = "storage/audit_history.json"
+    if not os.path.exists(path):
+        return {"status": "success"}
+    with open(path, encoding="utf-8") as f:
+        history = json.load(f)
+    history = [h for h in history if h["id"] != session_id]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=2)
+    return {"status": "success"}
+
+
+# Core Audit Pipeline Endpoint
+@app.post("/api/audit")
+async def run_audit_endpoint(request: Request):
+    data = await request.json()
+    prd_text = data.get("prd_text", "").strip()
+    figma_url = data.get("figma_url", "").strip()
+    figma_token = data.get("figma_token", "").strip()
+    model_name = data.get("model_name", "gemini-1.5-flash").strip()
+    api_key = data.get("api_key", "").strip()
+
+    if not prd_text or not figma_url or not figma_token:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "Missing required fields: prd_text, figma_url, figma_token"
+            },
+        )
+
+    os.makedirs("storage", exist_ok=True)
+
+    # Step 1: Save & Sanitize input requirements doc
+    raw_prd_path = "storage/raw_prd.txt"
+    with open(raw_prd_path, "w", encoding="utf-8") as f:
+        f.write(prd_text)
+
+    try:
+        subprocess.run(
+            ["python", "scripts/sanitizer.py", "--input", raw_prd_path], check=True
+        )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500, content={"error": f"PII/Secret sanitization failed: {e!s}"}
+        )
+
+    # Read sanitized PRD content
+    sanitized_prd_path = "storage/sanitized_prd.txt"
+    with open(sanitized_prd_path, encoding="utf-8") as f:
+        sanitized_content = f.read()
+
+    # Step 2: Call LLM to extract Happy Paths, Business Rules, and Edge Cases
+    try:
+        matrix_str = call_llm(
+            model=model_name,
+            api_key=api_key,
+            system_instruction=EXTRACT_SYSTEM_PROMPT,
+            user_prompt=sanitized_content,
+        )
+        matrix_str = re.sub(r"^```json\s*", "", matrix_str.strip())
+        matrix_str = re.sub(r"\s*```$", "", matrix_str)
+        matrix_json = json.loads(matrix_str)
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"AI PRD Matrix extraction failed: {e!s}"},
+        )
+
+    matrix_path = "storage/required_business_matrix.json"
+    with open(matrix_path, "w", encoding="utf-8") as f:
+        json.dump(matrix_json, f, indent=2)
+
+    # Step 3: Run Figma UI Graph Parser
+    try:
+        subprocess.run(
+            [
+                "python",
+                "scripts/ui_parser.py",
+                "--url",
+                figma_url,
+                "--token",
+                figma_token,
+            ],
+            check=True,
+        )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Figma REST API extraction failed: {e!s}"},
+        )
+
+    # Step 4: Run 3-Layer Auditor Logic
+    try:
+        subprocess.run(["python", "scripts/auditor_logic.py"], check=True)
+    except Exception as e:
+        return JSONResponse(
+            status_code=500, content={"error": f"Usability Auditor check failed: {e!s}"}
+        )
+
+    # Read outputs
+    with open("storage/actual_ui_graph.json", encoding="utf-8") as f:
+        ui_graph = json.load(f)
+    with open("audit_report.md", encoding="utf-8") as f:
+        report = f.read()
+
+    # Load and save to history database
+    history_path = "storage/audit_history.json"
+    history = []
+    if os.path.exists(history_path):
+        try:
+            with open(history_path, encoding="utf-8") as f:
+                history = json.load(f)
+        except Exception:
+            history = []
+
+    session_id = str(uuid.uuid4())
+    session = {
+        "id": session_id,
+        "timestamp": datetime.datetime.now().isoformat(),
+        "domain": matrix_json.get("domain", "App Audit"),
+        "figma_url": figma_url,
+        "prd_text": prd_text,
+        "matrix": matrix_json,
+        "ui_graph": ui_graph,
+        "report": report,
+    }
+    history.append(session)
+    with open(history_path, "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=2)
+
+    return session
+
+
 @app.post("/feedback")
 def collect_feedback(feedback: Feedback) -> dict[str, str]:
-    """Collect and log feedback.
-
-    Args:
-        feedback: The feedback data to log
-
-    Returns:
-        Success message
-    """
+    """Collect and log feedback."""
     logger.log_struct(feedback.model_dump(), severity="INFO")
     return {"status": "success"}
 
 
-# Main execution
+# Serve static dashboard app
+os.makedirs("app/static", exist_ok=True)
+app.mount("/dashboard", StaticFiles(directory="app/static", html=True), name="static")
+
 if __name__ == "__main__":
     import uvicorn
 
