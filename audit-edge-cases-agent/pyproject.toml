@@ -80,8 +80,8 @@ not-subscriptable = "ignore"
 deprecated = "ignore"
 
 [tool.codespell]
-ignore-words-list = "rouge"
-skip = "./locust_env/*,uv.lock,.venv,./frontend,**/package-lock.json,./storage/*,storage/*"
+ignore-words-list = "rouge,localy"
+skip = "./locust_env/*,uv.lock,.venv,./frontend,**/package-lock.json,./storage/*,storage/*,./audit_report.md"
 
 
 

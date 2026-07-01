@@ -166,6 +166,8 @@ def parse_figma(figma_url, figma_token):
                     {
                         "screen_id": screen_id,
                         "name": screen_name,
+                        "x": screen_x,
+                        "y": screen_y,
                         "width": screen_w,
                         "height": screen_h,
                         "elements": elements,

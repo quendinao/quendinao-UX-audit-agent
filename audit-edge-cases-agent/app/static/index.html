@@ -609,22 +609,95 @@
       gap: 4px;
     }
 
-    /* Interactive Figma Screens Map styling */
-    .figma-screen-wrapper {
+    /* Interactive Figma Zoomable Canvas styling */
+    #figmaVisualFlow {
       position: relative;
-      display: inline-block;
+      overflow: hidden;
+      height: 540px;
+      background-color: #0c0e12;
       border: 1px solid var(--card-border);
       border-radius: 12px;
+      margin-bottom: 24px;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.85);
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    #figmaVisualFlow.canvas-fullscreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 10000;
+      border-radius: 0;
+      margin-bottom: 0;
+      border: none;
+    }
+
+    #canvasContainer {
+      position: absolute;
+      width: 10000px;
+      height: 10000px;
+      transform-origin: 0 0;
+      cursor: grab;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    #canvasContainer:active {
+      cursor: grabbing;
+    }
+
+    #canvasControls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      gap: 8px;
+      z-index: 10001;
+    }
+
+    .canvas-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      font-weight: bold;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      transition: all 0.2s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .canvas-btn:hover {
+      background: hsla(222, 20%, 25%, 0.8);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .figma-screen-wrapper {
+      position: absolute;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
       background: #05070a;
-      overflow: hidden;
       box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-      max-width: 320px;
+      transform-origin: 0 0;
     }
 
     .figma-screen-img {
       display: block;
       width: 100%;
-      height: auto;
+      height: 100%;
+      object-fit: fill;
+      border-radius: 8px;
+      pointer-events: none;
     }
 
     .hotspot-pin {
@@ -648,7 +721,7 @@
     }
 
     .hotspot-pin:hover {
-      transform: translate(-50%, -50%) scale(1.2);
+      transform: translate(-50%, -50%) scale(1.25);
       box-shadow: 0 0 15px rgba(0,0,0,0.8), 0 0 0 5px rgba(255, 255, 255, 0.4);
     }
 
@@ -868,9 +941,15 @@
     <!-- Tab Report Content -->
     <div class="tab-content" id="contentReport">
       <div class="report-container">
-        <!-- Interactive Figma Layout Visual Flow Map (TC-003 & Coordinates) -->
-        <div class="glass-card" id="figmaVisualFlow" style="margin-bottom: 24px; overflow-x: auto; white-space: nowrap; padding: 24px;">
-          <p style="color: var(--text-muted); text-align: center; padding: 20px 0;">Run an audit with figma image links to display the interactive layout hotspot pins here.</p>
+        <!-- Zoomable & Pannable Figma Interactive Playground (Canvas) -->
+        <div id="figmaVisualFlow">
+          <div id="canvasContainer"></div>
+          <div id="canvasControls">
+            <button class="canvas-btn" onclick="zoomCanvas(0.1)" title="Zoom In">+</button>
+            <button class="canvas-btn" onclick="zoomCanvas(-0.1)" title="Zoom Out">-</button>
+            <button class="canvas-btn" onclick="resetCanvas()" title="Zoom 1:1">1:1</button>
+            <button class="canvas-btn" id="btnFullscreen" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+          </div>
         </div>
 
         <div class="report-grid">
@@ -900,11 +979,20 @@
     let activeSession = null;
     let tooltipEl = null;
 
+    // Canvas Pan & Zoom Variables
+    let scale = 0.5;
+    let panX = 100;
+    let panY = 50;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
     // Load credentials and accounts on startup
     window.onload = function() {
       loadSavedKeys();
       fetchFigmaAccounts();
       fetchHistory();
+      setupCanvasInteractions();
     };
 
     function loadSavedKeys() {
@@ -1064,40 +1152,52 @@
       }
     }
 
-    // Render report, cards, and interactive hotspots map
+    // Render report and actionable cards
     function renderReport(mdText) {
       const container = document.getElementById('reportMarkdown');
       container.innerHTML = marked.parse(mdText);
     }
 
+    // Figma Interactive Canvas Renderer
     function renderFigmaVisualFlow(session) {
-      const container = document.getElementById('figmaVisualFlow');
-      container.innerHTML = '';
+      const canvas = document.getElementById('canvasContainer');
+      canvas.innerHTML = '';
       
       const screensWithImages = (session.ui_graph?.screens || []).filter(s => s.image_url);
       
       if (screensWithImages.length === 0) {
-        container.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 20px 0;">No visual Figma screen images available. Verify access permissions or connection URL.</p>';
+        canvas.innerHTML = '<div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--text-muted); text-align: center; font-size: 0.9rem;">No visual Figma screens found. Run an audit to map designs here.</div>';
         return;
       }
       
-      const title = document.createElement('h3');
-      title.style.fontSize = '1.05rem';
-      title.style.marginBottom = '16px';
-      title.style.fontWeight = '600';
-      title.style.color = 'var(--text-main)';
-      title.textContent = 'Interactive Figma Flow & Visual Hotspots';
-      container.appendChild(title);
-      
-      const flexContainer = document.createElement('div');
-      flexContainer.style.display = 'flex';
-      flexContainer.style.gap = '24px';
-      flexContainer.style.overflowX = 'auto';
-      flexContainer.style.paddingBottom = '12px';
+      // Spatial boundaries normalization to prevent huge offset empty spaces
+      let minX = Infinity;
+      let minY = Infinity;
+      screensWithImages.forEach(s => {
+        if (s.x < minX) minX = s.x;
+        if (s.y < minY) minY = s.y;
+      });
+
+      // Default Canvas scale and fit
+      scale = 0.45;
+      panX = 80;
+      panY = 60;
+      applyCanvasTransform();
       
       screensWithImages.forEach(screen => {
         const wrapper = document.createElement('div');
         wrapper.className = 'figma-screen-wrapper';
+        
+        // Offset relative to the layout coordinate bounding minimums
+        const localX = screen.x - minX + 100;
+        const localY = screen.y - minY + 100;
+        const w = screen.width || 375;
+        const h = screen.height || 812;
+        
+        wrapper.style.left = `${localX}px`;
+        wrapper.style.top = `${localY}px`;
+        wrapper.style.width = `${w}px`;
+        wrapper.style.height = `${h}px`;
         
         const img = document.createElement('img');
         img.src = screen.image_url;
@@ -1110,20 +1210,18 @@
         tag.style.top = '10px';
         tag.style.left = '10px';
         tag.style.background = 'rgba(0, 0, 0, 0.75)';
-        tag.style.padding = '3px 8px';
+        tag.style.padding = '4px 10px';
         tag.style.borderRadius = '4px';
-        tag.style.fontSize = '0.7rem';
+        tag.style.fontSize = '12px';
         tag.style.fontWeight = '600';
         tag.style.color = 'white';
-        tag.style.zIndex = '5';
+        tag.style.zIndex = '50';
         tag.style.pointerEvents = 'none';
         tag.textContent = screen.name;
         wrapper.appendChild(tag);
         
-        // Overlay Hotspot Pins for this Screen
+        // Overlay Hotspot Pins
         const screenIssues = (session.issues || []).filter(iss => iss.screen_id === screen.screen_id);
-        const w = screen.width || 375;
-        const h = screen.height || 812;
         
         screenIssues.forEach(issue => {
           if (issue.x === null || issue.y === null) return;
@@ -1131,11 +1229,8 @@
           const pin = document.createElement('div');
           pin.className = `hotspot-pin ${issue.severity === 'warning' ? 'warning' : ''}`;
           
-          const leftPct = (issue.x / w) * 100;
-          const topPct = (issue.y / h) * 100;
-          
-          pin.style.left = `${leftPct}%`;
-          pin.style.top = `${topPct}%`;
+          pin.style.left = `${issue.x}px`;
+          pin.style.top = `${issue.y}px`;
           pin.innerHTML = '!';
           
           // Tooltip on Hover
@@ -1143,17 +1238,127 @@
           pin.onmouseleave = hideTooltip;
           
           // Toast trigger on Click
-          pin.onclick = () => {
+          pin.onclick = (e) => {
+            e.stopPropagation();
             showToast(issue.text, issue.severity === 'warning' ? 'warning' : 'error');
           };
           
           wrapper.appendChild(pin);
         });
         
-        flexContainer.appendChild(wrapper);
+        canvas.appendChild(wrapper);
       });
+    }
+
+    // Zoomable & Pannable Canvas Math Logic
+    function setupCanvasInteractions() {
+      const view = document.getElementById('figmaVisualFlow');
+      const canvas = document.getElementById('canvasContainer');
+
+      // Prevent default browser context menu for right-click drag panning
+      view.addEventListener('contextmenu', e => e.preventDefault());
+
+      // Panning Mouse Handlers
+      view.addEventListener('mousedown', e => {
+        // Button 2 is Right-Click
+        if (e.button === 2) {
+          isPanning = true;
+          startX = e.clientX - panX;
+          startY = e.clientY - panY;
+          canvas.style.cursor = 'grabbing';
+        }
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (isPanning) {
+          panX = e.clientX - startX;
+          panY = e.clientY - startY;
+          applyCanvasTransform();
+        }
+      });
+
+      window.addEventListener('mouseup', e => {
+        if (isPanning) {
+          isPanning = false;
+          canvas.style.cursor = 'grab';
+        }
+      });
+
+      // Scroll Zoom Handler centered on mouse pointer (standard Figma mechanism)
+      view.addEventListener('wheel', e => {
+        e.preventDefault();
+        
+        const rect = view.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        // Calculate point on canvas before zoom
+        const canvasX = (mouseX - panX) / scale;
+        const canvasY = (mouseY - panY) / scale;
+
+        const zoomIntensity = 0.08;
+        if (e.deltaY < 0) {
+          scale += zoomIntensity * scale;
+        } else {
+          scale -= zoomIntensity * scale;
+        }
+        
+        // Clamping scale bounds
+        scale = Math.max(0.06, Math.min(scale, 4.0));
+
+        // Adjust pans to match mouse cursor pivot
+        panX = mouseX - canvasX * scale;
+        panY = mouseY - canvasY * scale;
+
+        applyCanvasTransform();
+      });
+    }
+
+    function applyCanvasTransform() {
+      const canvas = document.getElementById('canvasContainer');
+      canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    }
+
+    function zoomCanvas(amount) {
+      const view = document.getElementById('figmaVisualFlow');
+      const rect = view.getBoundingClientRect();
+      const midX = rect.width / 2;
+      const midY = rect.height / 2;
+
+      const canvasX = (midX - panX) / scale;
+      const canvasY = (midY - panY) / scale;
+
+      scale += amount * scale;
+      scale = Math.max(0.06, Math.min(scale, 4.0));
+
+      panX = midX - canvasX * scale;
+      panY = midY - canvasY * scale;
+
+      applyCanvasTransform();
+    }
+
+    function resetCanvas() {
+      scale = 0.5;
+      panX = 100;
+      panY = 50;
+      applyCanvasTransform();
+    }
+
+    function toggleFullscreen() {
+      const view = document.getElementById('figmaVisualFlow');
+      const btn = document.getElementById('btnFullscreen');
+      view.classList.toggle('canvas-fullscreen');
       
-      container.appendChild(flexContainer);
+      if (view.classList.contains('canvas-fullscreen')) {
+        btn.textContent = 'Collapse';
+        btn.title = 'Exit Fullscreen';
+      } else {
+        btn.textContent = '⛶';
+        btn.title = 'Fullscreen';
+      }
+      
+      // Auto-recenter on resize toggle
+      setTimeout(resetCanvas, 100);
     }
 
     function showTooltip(e, text) {
@@ -1246,7 +1451,6 @@
           const historyRes = await fetch('/api/history');
           const history = await historyRes.json();
           if (history.length > 0) {
-            // Re-fetch the detailed session info for active session
             const activeSessionId = activeSession ? activeSession.id : history[history.length - 1].id;
             loadSessionDetail(activeSessionId);
           }
