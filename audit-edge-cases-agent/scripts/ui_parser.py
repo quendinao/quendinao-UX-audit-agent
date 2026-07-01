@@ -20,23 +20,22 @@ def traverse_node(node, screen_id, node_to_screen):
     if node_id:
         node_to_screen[node_id] = screen_id
 
-    # Recurse children
-    for child in node.get("children", []):
+    # Recurse children safely
+    for child in node.get("children") or []:
         traverse_node(child, screen_id, node_to_screen)
 
 
 def collect_elements_and_transitions(node, screen_x, screen_y, elements, transitions):
-    node_name = node.get("name", "").lower()
-    node_type = node.get("type", "")
+    node_name = str(node.get("name") or "").lower()
+    node_type = str(node.get("type") or "")
     node_id = node.get("id")
 
-    # Extract element bounding box
-    box = node.get("absoluteBoundingBox", {"x": 0, "y": 0, "width": 0, "height": 0})
-    # Fallback to absoluteRenderBounds if absoluteBoundingBox is missing (standard in some figma APIs)
-    if not box or box.get("width") == 0:
-        box = node.get(
-            "absoluteRenderBounds", {"x": 0, "y": 0, "width": 0, "height": 0}
-        )
+    # Extract element bounding box safely
+    box = node.get("absoluteBoundingBox")
+    if not box or not isinstance(box, dict):
+        box = node.get("absoluteRenderBounds")
+    if not box or not isinstance(box, dict):
+        box = {"x": 0, "y": 0, "width": 0, "height": 0}
 
     rel_x = box.get("x", 0) - screen_x
     rel_y = box.get("y", 0) - screen_y
@@ -45,7 +44,7 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
 
     # Collect text content
     if node_type == "TEXT":
-        chars = node.get("characters", "").strip()
+        chars = str(node.get("characters") or "").strip()
         if chars:
             elements.append(
                 {
@@ -64,7 +63,7 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
         elements.append(
             {
                 "type": "button",
-                "label": node.get("name", "Button"),
+                "label": str(node.get("name") or "Button"),
                 "state": "active",
                 "x": rel_x,
                 "y": rel_y,
@@ -76,7 +75,7 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
         elements.append(
             {
                 "type": "input",
-                "label": node.get("name", "Input Field"),
+                "label": str(node.get("name") or "Input Field"),
                 "state": "active",
                 "x": rel_x,
                 "y": rel_y,
@@ -98,8 +97,8 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
             }
         )
 
-    # Recurse
-    for child in node.get("children", []):
+    # Recurse children safely
+    for child in node.get("children") or []:
         collect_elements_and_transitions(
             child, screen_x, screen_y, elements, transitions
         )
@@ -129,31 +128,27 @@ def parse_figma(figma_url, figma_token):
     screens_list = []
     node_to_screen = {}
 
-    # Pages are direct children of document
-    pages = document.get("children", [])
+    pages = document.get("children") or []
 
-    # For prototype building, let's map every descendant node to its parent screen
+    # Map every descendant node to its parent screen
     for page in pages:
-        for child in page.get("children", []):
+        for child in page.get("children") or []:
             if child.get("type") in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
                 screen_id = child.get("id")
                 traverse_node(child, screen_id, node_to_screen)
 
-    # Now parse screens
+    # Parse screens
     for page in pages:
-        for child in page.get("children", []):
+        for child in page.get("children") or []:
             if child.get("type") in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
                 screen_id = child.get("id")
                 screen_name = child.get("name", "Unnamed Screen")
 
-                screen_box = child.get(
-                    "absoluteBoundingBox", {"x": 0, "y": 0, "width": 375, "height": 812}
-                )
-                if not screen_box or screen_box.get("width") == 0:
-                    screen_box = child.get(
-                        "absoluteRenderBounds",
-                        {"x": 0, "y": 0, "width": 375, "height": 812},
-                    )
+                screen_box = child.get("absoluteBoundingBox")
+                if not screen_box or not isinstance(screen_box, dict):
+                    screen_box = child.get("absoluteRenderBounds")
+                if not screen_box or not isinstance(screen_box, dict):
+                    screen_box = {"x": 0, "y": 0, "width": 375, "height": 812}
 
                 screen_x = screen_box.get("x", 0)
                 screen_y = screen_box.get("y", 0)
@@ -163,7 +158,6 @@ def parse_figma(figma_url, figma_token):
                 elements = []
                 raw_transitions = []
 
-                # Extract elements & prototype transitions
                 collect_elements_and_transitions(
                     child, screen_x, screen_y, elements, raw_transitions
                 )
