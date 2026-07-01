@@ -9,6 +9,8 @@
 # Local audit storage/cache
 storage/
 **/storage/
+audit_report.md
+**/audit_report.md
 
 # Python cache
 __pycache__/

@@ -205,3 +205,4 @@ tools/a2a-inspector/
 
 # Local audit storage/cache
 storage/
+audit_report.md
