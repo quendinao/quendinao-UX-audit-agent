@@ -15,14 +15,28 @@ def extract_file_key(figma_url):
     return None
 
 
-def traverse_node(node, screen_id, node_to_screen):
-    node_id = node.get("id")
-    if node_id:
-        node_to_screen[node_id] = screen_id
+def extract_node_id(figma_url):
+    # Matches node-id query parameter in URL: node-id=561-140024
+    match = re.search(r"[?&]node-id=([^&]+)", figma_url)
+    if match:
+        # Figma URL uses hyphen, Figma API expects colon
+        return match.group(1).replace("-", ":")
+    return None
 
-    # Recurse children safely
+
+def traverse_node_hierarchy(node, current_screen_id, node_to_screen):
+    node_id = node.get("id")
+    node_type = node.get("type", "")
+
+    # If we enter a top-level screen frame, update the current active screen ID
+    if node_type in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
+        current_screen_id = node_id
+
+    if node_id and current_screen_id:
+        node_to_screen[node_id] = current_screen_id
+
     for child in node.get("children") or []:
-        traverse_node(child, screen_id, node_to_screen)
+        traverse_node_hierarchy(child, current_screen_id, node_to_screen)
 
 
 def collect_elements_and_transitions(node, screen_x, screen_y, elements, transitions):
@@ -30,7 +44,6 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
     node_type = str(node.get("type") or "")
     node_id = node.get("id")
 
-    # Extract element bounding box safely
     box = node.get("absoluteBoundingBox")
     if not box or not isinstance(box, dict):
         box = node.get("absoluteRenderBounds")
@@ -104,78 +117,113 @@ def collect_elements_and_transitions(node, screen_x, screen_y, elements, transit
         )
 
 
+def parse_screens_in_subtree(node, node_to_screen, screens_list):
+    node_type = node.get("type", "")
+
+    if node_type in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
+        screen_id = node.get("id")
+        screen_name = node.get("name", "Unnamed Screen")
+
+        screen_box = node.get("absoluteBoundingBox")
+        if not screen_box or not isinstance(screen_box, dict):
+            screen_box = node.get("absoluteRenderBounds")
+        if not screen_box or not isinstance(screen_box, dict):
+            screen_box = {"x": 0, "y": 0, "width": 375, "height": 812}
+
+        screen_x = screen_box.get("x", 0)
+        screen_y = screen_box.get("y", 0)
+        screen_w = screen_box.get("width", 375)
+        screen_h = screen_box.get("height", 812)
+
+        elements = []
+        raw_transitions = []
+
+        collect_elements_and_transitions(
+            node, screen_x, screen_y, elements, raw_transitions
+        )
+
+        screens_list.append(
+            {
+                "screen_id": screen_id,
+                "name": screen_name,
+                "x": screen_x,
+                "y": screen_y,
+                "width": screen_w,
+                "height": screen_h,
+                "elements": elements,
+                "raw_transitions": raw_transitions,
+                "connections": [],
+                "image_url": None,
+            }
+        )
+    else:
+        # Recurse page/section group descendants to find screens
+        for child in node.get("children") or []:
+            parse_screens_in_subtree(child, node_to_screen, screens_list)
+
+
 def parse_figma(figma_url, figma_token):
     file_key = extract_file_key(figma_url)
     if not file_key:
         print(f"Error: Invalid Figma URL format: {figma_url}")
         sys.exit(1)
 
-    print(f"Fetching file key {file_key} from Figma REST API...")
-    url = f"https://api.figma.com/v1/files/{file_key}"
+    node_id = extract_node_id(figma_url)
     headers = {"X-Figma-Token": figma_token}
-
-    try:
-        response = requests.get(url, headers=headers, timeout=30)
-        response.raise_for_status()
-        file_data = response.json()
-    except Exception as e:
-        print(f"Error calling Figma API: {e!s}")
-        sys.exit(1)
-
-    document = file_data.get("document", {})
-
-    # Find all top-level frames (Screens) on pages
     screens_list = []
     node_to_screen = {}
 
-    pages = document.get("children") or []
+    if node_id:
+        # Optimization: Fetch only the specific target Node (Page, Section, or Frame) subtree
+        print(
+            f"Fetching target node ID {node_id} for file key {file_key} from Figma REST API..."
+        )
+        url = f"https://api.figma.com/v1/files/{file_key}/nodes?ids={node_id}"
 
-    # Map every descendant node to its parent screen
-    for page in pages:
-        for child in page.get("children") or []:
-            if child.get("type") in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
-                screen_id = child.get("id")
-                traverse_node(child, screen_id, node_to_screen)
+        try:
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            node_data = response.json()
+        except Exception as e:
+            print(f"Error calling Figma GET Nodes API: {e!s}")
+            sys.exit(1)
 
-    # Parse screens
-    for page in pages:
-        for child in page.get("children") or []:
-            if child.get("type") in ["FRAME", "COMPONENT", "COMPONENT_SET"]:
-                screen_id = child.get("id")
-                screen_name = child.get("name", "Unnamed Screen")
+        nodes_dict = node_data.get("nodes", {})
+        target_node_wrapper = nodes_dict.get(node_id, {})
+        target_node = target_node_wrapper.get("document")
 
-                screen_box = child.get("absoluteBoundingBox")
-                if not screen_box or not isinstance(screen_box, dict):
-                    screen_box = child.get("absoluteRenderBounds")
-                if not screen_box or not isinstance(screen_box, dict):
-                    screen_box = {"x": 0, "y": 0, "width": 375, "height": 812}
+        if not target_node:
+            print(f"Error: Node ID {node_id} not found in Figma response.")
+            sys.exit(1)
 
-                screen_x = screen_box.get("x", 0)
-                screen_y = screen_box.get("y", 0)
-                screen_w = screen_box.get("width", 375)
-                screen_h = screen_box.get("height", 812)
+        # Map IDs to screen wrappers in target node
+        traverse_node_hierarchy(target_node, None, node_to_screen)
+        # Parse all screens in the target subtree
+        parse_screens_in_subtree(target_node, node_to_screen, screens_list)
 
-                elements = []
-                raw_transitions = []
+    else:
+        # Fallback: Fetch the entire file document tree
+        print(f"Fetching full file key {file_key} from Figma REST API...")
+        url = f"https://api.figma.com/v1/files/{file_key}"
 
-                collect_elements_and_transitions(
-                    child, screen_x, screen_y, elements, raw_transitions
-                )
+        try:
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            file_data = response.json()
+        except Exception as e:
+            print(f"Error calling Figma API: {e!s}")
+            sys.exit(1)
 
-                screens_list.append(
-                    {
-                        "screen_id": screen_id,
-                        "name": screen_name,
-                        "x": screen_x,
-                        "y": screen_y,
-                        "width": screen_w,
-                        "height": screen_h,
-                        "elements": elements,
-                        "raw_transitions": raw_transitions,
-                        "connections": [],
-                        "image_url": None,
-                    }
-                )
+        document = file_data.get("document", {})
+        pages = document.get("children") or []
+
+        # Map node IDs to parent screens across the entire document
+        for page in pages:
+            traverse_node_hierarchy(page, None, node_to_screen)
+
+        # Parse all screens in the document tree
+        for page in pages:
+            parse_screens_in_subtree(page, node_to_screen, screens_list)
 
     # Resolve transitions to target screens
     for screen in screens_list:
