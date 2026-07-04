@@ -1,66 +1,96 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 import json
 import os
+import re
+import time
+import google.auth
+import google.auth.exceptions
+from dotenv import load_dotenv
+
+load_dotenv()
+
+try:
+    _, project_id = google.auth.default()
+    os.environ["GOOGLE_CLOUD_PROJECT"] = project_id
+    os.environ["GOOGLE_CLOUD_LOCATION"] = "global"
+    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "True"
+except google.auth.exceptions.DefaultCredentialsError:
+    pass
+
+from google import genai
+from google.genai import types
 
 
-def find_element_coords(ui, keyword):
-    for screen in ui["screens"]:
-        for elem in screen.get("elements", []):
-            if (
-                keyword.lower() in elem.get("label", "").lower()
-                or keyword.lower() in elem.get("type", "").lower()
-            ):
-                # return relative center coordinates of the element
-                x = elem.get("x", 0) + elem.get("width", 0) / 2
-                y = elem.get("y", 0) + elem.get("height", 0) / 2
-                return screen["screen_id"], int(x), int(y)
-    return None, None, None
+def find_screen_by_name(ui, screen_name):
+    if not screen_name:
+        return None
+    screen_name_lower = screen_name.lower().strip()
+    for screen in ui.get("screens", []):
+        if (
+            screen_name_lower == screen.get("name", "").lower().strip()
+            or screen_name_lower == screen.get("screen_id", "").lower().strip()
+        ):
+            return screen
+    # Try partial match if exact match fails
+    for screen in ui.get("screens", []):
+        if (
+            screen_name_lower in screen.get("name", "").lower()
+            or screen_name_lower in screen.get("screen_id", "").lower()
+        ):
+            return screen
+    return None
 
 
-def get_issue_metadata(ui, issue_text, issue_type):
+def get_issue_metadata(ui, issue_text, issue_type, screen_name=None, element_label=None):
     screen_id = None
     x = None
     y = None
     severity = "danger" if issue_type in ["compliance", "heuristics"] else "warning"
 
-    # Try to map elements by keywords
-    if "frozen" in issue_text.lower():
-        screen_id, x, y = find_element_coords(ui, "source")
-    elif "limit" in issue_text.lower():
-        screen_id, x, y = find_element_coords(ui, "amount")
-    elif "cancel" in issue_text.lower() or "back" in issue_text.lower():
-        # confirmation screen back/cancel button coords
-        for screen in ui["screens"]:
-            if screen["screen_id"] == "scr_transfer_confirm":
-                screen_id = "scr_transfer_confirm"
-                x = int(screen.get("width", 375) / 2)
-                y = int(screen.get("height", 812) * 0.75)  # put at bottom 3/4
-    elif "review" in issue_text.lower() or "detail" in issue_text.lower():
-        for screen in ui["screens"]:
-            if screen["screen_id"] == "scr_transfer_confirm":
-                screen_id = "scr_transfer_confirm"
-                x = int(screen.get("width", 375) / 2)
-                y = int(screen.get("height", 812) * 0.25)  # put at top 1/4
-    elif "dead-end" in issue_text.lower():
-        for screen in ui["screens"]:
-            if screen["name"] in issue_text:
-                screen_id = screen["screen_id"]
-                x = int(screen.get("width", 375) / 2)
-                y = int(screen.get("height", 812) / 2)
+    screen = find_screen_by_name(ui, screen_name)
+    if screen:
+        screen_id = screen["screen_id"]
+        # Default to center of screen
+        x = int(screen.get("width", 375) / 2)
+        y = int(screen.get("height", 812) / 2)
 
-    # Default to first screen if warning and no coordinates resolved
-    if not screen_id and ui["screens"]:
-        if issue_type == "coverage":
-            screen_id = ui["screens"][0]["screen_id"]
-            x = int(ui["screens"][0].get("width", 375) / 2)
-            y = int(ui["screens"][0].get("height", 812) / 2)
+        # Look for matching element if label specified
+        if element_label:
+            elem_label_lower = element_label.lower().strip()
+            for elem in screen.get("elements", []):
+                label = elem.get("label", "").lower().strip()
+                etype = elem.get("type", "").lower().strip()
+                if elem_label_lower in label or elem_label_lower in etype:
+                    x = elem.get("x", 0) + elem.get("width", 0) / 2
+                    y = elem.get("y", 0) + elem.get("height", 0) / 2
+                    break
+    else:
+        # Fallback default coordinates if screen not resolved
+        if ui.get("screens"):
+            first_screen = ui["screens"][0]
+            screen_id = first_screen["screen_id"]
+            x = int(first_screen.get("width", 375) / 2)
+            y = int(first_screen.get("height", 812) / 2)
 
     return {
         "text": issue_text,
         "type": issue_type,
         "severity": severity,
         "screen_id": screen_id,
-        "x": x,
-        "y": y,
+        "x": int(x) if x is not None else None,
+        "y": int(y) if y is not None else None,
     }
 
 
@@ -72,6 +102,7 @@ def run_audit():
     # Load fallback matrix if not exists
     if not os.path.exists(matrix_path):
         os.makedirs("storage", exist_ok=True)
+        # Create default fallback money transfer matrix
         default_matrix = {
             "domain": "Money Transfer Flow",
             "happy_paths": [
@@ -96,7 +127,6 @@ def run_audit():
         }
         with open(matrix_path, "w", encoding="utf-8") as f:
             json.dump(default_matrix, f, indent=2)
-        print(f"Created fallback business matrix: {matrix_path}")
 
     # Load fallback UI graph if not exists
     if not os.path.exists(ui_graph_path):
@@ -245,9 +275,7 @@ def run_audit():
         }
         with open(ui_graph_path, "w", encoding="utf-8") as f:
             json.dump(default_ui, f, indent=2)
-        print(f"Created fallback actual UI graph: {ui_graph_path}")
 
-    # Read final configs
     with open(matrix_path, encoding="utf-8") as f:
         matrix = json.load(f)
     with open(ui_graph_path, encoding="utf-8") as f:
@@ -268,109 +296,150 @@ def run_audit():
                 return True
         return False
 
-    # Layer 1: Compliance Audit
-    raw_compliance = []
-    compliance_issues = []
-    ui_screens = {s["screen_id"]: s for s in ui["screens"]}
-    if "scr_transfer_main" not in ui_screens:
-        raw_compliance.append("Missing main transfer entry screen (scr_transfer_main)")
-    if "scr_transfer_confirm" not in ui_screens:
-        raw_compliance.append("Missing confirmation screen (scr_transfer_confirm)")
-    if "scr_transfer_success" not in ui_screens:
-        raw_compliance.append(
-            "Missing success notification screen (scr_transfer_success)"
-        )
+    # 1. Deterministic Heuristics: Dead-ends detection
+    deterministic_violations = []
+    exit_keywords = [
+        "success", "done", "exit", "finish", "thank", "fail", "error",
+        "hoàn thành", "thành công", "kết thúc", "cám ơn", "cảm ơn"
+    ]
+    for screen in ui.get("screens", []):
+        name = screen.get("name", "").lower()
+        sid = screen.get("screen_id", "").lower()
+        is_exit = any(k in name or k in sid for k in exit_keywords)
+        if not screen.get("connections") and not is_exit:
+            issue_text = f"Heuristics Violation (User Control & Freedom): Screen '{screen.get('name')}' has no interactive exits (dead-end)."
+            deterministic_violations.append({
+                "text": issue_text,
+                "screen_name": screen.get("name"),
+                "element_label": None
+            })
 
-    for issue in raw_compliance:
-        if not is_ignored(issue):
+    # 2. Semantic Auditor via Gemini API
+    client = genai.Client()
+    audit_system_prompt = """You are an expert Usability and Compliance Auditor.
+    Your task is to analyze the Figma UI prototype screens and cross-reference them with the required Business Compliance Matrix.
+    
+    Specifically, evaluate the designs across 3 layers:
+    - Layer 1 (Compliance): Check if the screens in Figma successfully cover all the required Happy Path steps. List any missing screens or steps.
+    - Layer 2 (Coverage): Evaluate the inferred edge cases. Check if there are elements, buttons, or error states in Figma that address each edge case. If an edgecase IS handled, list it in proactive_designs. If it IS NOT handled, list it in coverage_issues.
+    - Layer 3 (Heuristics): Identify usability heuristic violations (Nielsen's 10 Heuristics). E.g., check if a confirmation/review screen exists but is missing cancel actions or review details. (Do not report dead-ends here, they are checked deterministically).
+    
+    You MUST respond ONLY with a raw JSON object matching this schema (no markdown blocks, no triple backticks, just raw JSON):
+    {
+      "compliance_issues": [
+        {
+          "text": "Description of missing happy path step or screen",
+          "screen_name": "Name of the Figma screen it relates to (or null)",
+          "element_label": "Name of the missing or incorrect element label/type (or null)"
+        }
+      ],
+      "coverage_issues": [
+        {
+          "text": "Omission: Edge case ID XX (scenario) is not addressed. Expected: expected_behavior",
+          "screen_name": "Name of the screen it relates to (or null)",
+          "element_label": "Name of the screen element it relates to (or null)"
+        }
+      ],
+      "usability_violations": [
+        {
+          "text": "Heuristics Violation (Heuristics Name): Description of usability issue",
+          "screen_name": "Name of the screen it relates to (or null)",
+          "element_label": "Name of the element it relates to (or null)"
+        }
+      ],
+      "proactive_designs": [
+        {
+          "text": "Proactive Design: Edge case ID XX (scenario) is handled. Expected: expected_behavior",
+          "screen_name": "Name of the screen where it is handled",
+          "element_label": "Name of the element that handles it"
+        }
+      ]
+    }"""
+
+    user_content = f"""BUSINESS MATRIX:
+{json.dumps(matrix, indent=2)}
+
+FIGMA UI TOPOLOGY:
+{json.dumps(ui, indent=2)}"""
+
+    audit_json = {
+        "compliance_issues": [],
+        "coverage_issues": [],
+        "usability_violations": [],
+        "proactive_designs": []
+    }
+
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=user_content,
+                config=types.GenerateContentConfig(
+                    system_instruction=audit_system_prompt,
+                    response_mime_type="application/json",
+                )
+            )
+            res_text = response.text
+            res_text = re.sub(r"^```json\s*", "", res_text.strip())
+            res_text = re.sub(r"\s*```$", "", res_text)
+            audit_json = json.loads(res_text)
+            break
+        except Exception as e:
+            if attempt == 2:
+                print(f"Error calling Gemini for semantic audit: {e}")
+            else:
+                time.sleep(1)
+
+    # 3. Post-process issues and compile
+    compliance_issues = []
+    for issue in audit_json.get("compliance_issues", []):
+        txt = issue.get("text")
+        if txt and not is_ignored(txt):
             compliance_issues.append(issue)
 
-    # Layer 2: Coverage Audit & Designer Bonus Points (TC-003 & TC-004)
-    raw_coverage = []
     coverage_issues = []
-    proactive_designs = []
-
-    for ec in matrix.get("inferred_edge_cases", []):
-        ec_detected = False
-        # Look for elements that handle this scenario
-        for screen in ui["screens"]:
-            for elem in screen.get("elements", []):
-                # Search keywords: frozen, limit, cap, block, reject
-                if (
-                    "frozen" in ec["scenario"].lower()
-                    and "frozen" in elem["label"].lower()
-                ):
-                    ec_detected = True
-                if (
-                    "limit" in ec["scenario"].lower()
-                    and "limit" in elem["label"].lower()
-                ):
-                    ec_detected = True
-
-        if ec_detected:
-            # TC-003: Proactive designs coverage
-            proactive_designs.append(
-                f"Proactive Design: Edge case ID {ec['id']} ({ec['scenario']}) is handled in Figma. Expected: {ec['expected_behavior']}"
-            )
-        else:
-            # TC-004: Missing UI State Warning
-            issue = f"Omission: Edge case ID {ec['id']} ({ec['scenario']}) is not addressed in Figma topology. Expected: {ec['expected_behavior']}"
-            raw_coverage.append(issue)
-
-    for issue in raw_coverage:
-        if not is_ignored(issue):
+    for issue in audit_json.get("coverage_issues", []):
+        txt = issue.get("text")
+        if txt and not is_ignored(txt):
             coverage_issues.append(issue)
 
-    # Layer 3: Usability Heuristics Audit (TC-005)
-    raw_heuristics = []
     heuristic_issues = []
-    for screen in ui["screens"]:
-        if (
-            not screen.get("connections")
-            and screen["screen_id"] != "scr_transfer_success"
-        ):
-            raw_heuristics.append(
-                f"Heuristics Violation (User Control & Freedom): Screen '{screen['name']}' has no interactive exits (dead-end)."
-            )
-
-        if screen["screen_id"] == "scr_transfer_confirm":
-            has_cancel = any(
-                "cancel" in elem["label"].lower() or "back" in elem["label"].lower()
-                for elem in screen.get("elements", [])
-            )
-            if not has_cancel:
-                raw_heuristics.append(
-                    "Heuristics Violation (User Control & Freedom): Confirmation screen is missing a clear back/cancel action."
-                )
-
-            has_review = any(
-                "review" in elem["label"].lower() or "detail" in elem["label"].lower()
-                for elem in screen.get("elements", [])
-            )
-            if not has_review:
-                raw_heuristics.append(
-                    "Heuristics Violation (Visibility of System Status): Confirmation screen does not explicitly display transaction details for review."
-                )
-
-    for issue in raw_heuristics:
-        if not is_ignored(issue):
+    # Merge deterministic dead-ends
+    all_heuristics = audit_json.get("usability_violations", []) + deterministic_violations
+    for issue in all_heuristics:
+        txt = issue.get("text")
+        if txt and not is_ignored(txt):
             heuristic_issues.append(issue)
 
-    # Resolve issue coordinates and write to storage/audit_issues.json
+    proactive_designs = audit_json.get("proactive_designs", [])
+
+    # Compile issue metadata JSON structure for UI dashboard
     all_issue_meta = []
     for issue in compliance_issues:
-        all_issue_meta.append(get_issue_metadata(ui, issue, "compliance"))
+        all_issue_meta.append(get_issue_metadata(
+            ui, issue["text"], "compliance",
+            screen_name=issue.get("screen_name"),
+            element_label=issue.get("element_label")
+        ))
     for issue in coverage_issues:
-        all_issue_meta.append(get_issue_metadata(ui, issue, "coverage"))
+        all_issue_meta.append(get_issue_metadata(
+            ui, issue["text"], "coverage",
+            screen_name=issue.get("screen_name"),
+            element_label=issue.get("element_label")
+        ))
     for issue in heuristic_issues:
-        all_issue_meta.append(get_issue_metadata(ui, issue, "heuristics"))
+        all_issue_meta.append(get_issue_metadata(
+            ui, issue["text"], "heuristics",
+            screen_name=issue.get("screen_name"),
+            element_label=issue.get("element_label")
+        ))
 
     issues_path = os.path.join("storage", "audit_issues.json")
     with open(issues_path, "w", encoding="utf-8") as f:
         json.dump(all_issue_meta, f, indent=2)
     print(f"Audit issue metadata saved to: {issues_path}")
 
-    # Write Markdown Report
+    # 4. Generate Markdown Report
     report_content = f"""# Figma UI Audit Report: {matrix.get("domain", "App Audit")}
 
 This report summarizes compliance, coverage, and UX Usability evaluations conducted on the Figma UI prototype against the PRD business matrix.
@@ -384,7 +453,7 @@ This report summarizes compliance, coverage, and UX Usability evaluations conduc
             "❌ **FAILED:** Mismatches between PRD flow and actual UI topology found:\n"
         )
         for issue in compliance_issues:
-            report_content += f"- {issue}\n"
+            report_content += f"- {issue['text']}\n"
 
     report_content += "\n## 2. Coverage Audit (Layer 2 - Edge Cases)\n"
     if not coverage_issues:
@@ -394,7 +463,7 @@ This report summarizes compliance, coverage, and UX Usability evaluations conduc
             "⚠️ **WARNING:** Edge case coverage gaps detected in UI designs:\n"
         )
         for issue in coverage_issues:
-            report_content += f"- {issue}\n"
+            report_content += f"- {issue['text']}\n"
 
     report_content += "\n## 3. UX Heuristics usability Audit (Layer 3)\n"
     if not heuristic_issues:
@@ -402,13 +471,13 @@ This report summarizes compliance, coverage, and UX Usability evaluations conduc
     else:
         report_content += "❌ **VIOLATIONS DETECTED:**\n"
         for issue in heuristic_issues:
-            report_content += f"- {issue}\n"
+            report_content += f"- {issue['text']}\n"
 
-    report_content += "\n## 4. Proactive Designs (Layer 2 Bonus - TC-003)\n"
+    report_content += "\n## 4. Proactive Designs (Layer 2 Bonus)\n"
     if proactive_designs:
         report_content += "✨ **DESIGNER BONUS POINTS:** The designer has proactively covered the following requirements missing from the PRD:\n"
         for bonus in proactive_designs:
-            report_content += f"- {bonus}\n"
+            report_content += f"- {bonus['text']} (Handled in screen '{bonus.get('screen_name')}')\n"
     else:
         report_content += (
             "No proactive edge case screens were resolved in the Figma file.\n"

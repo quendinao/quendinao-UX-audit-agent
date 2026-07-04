@@ -128,7 +128,7 @@ def call_llm(
             ) from ke
 
     if "gemini" in model.lower():
-        model_name = "gemini-2.5-flash" if "2.5" in model else "gemini-1.5-flash"
+        model_name = model.strip()
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         payload = {
             "contents": [{"parts": [{"text": user_prompt}]}],
