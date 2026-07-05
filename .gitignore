@@ -19,3 +19,7 @@ __pycache__/
 # IDEs
 .vscode/
 .idea/
+
+# Presentation Slides
+slides.html
+slides_export/
