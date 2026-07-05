@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Figma UI Edge Case Auditor - Presentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-space: radial-gradient(circle at 50% 50%, #0d0914, #050308);
+      --purple-glow: rgba(155, 81, 224, 0.15);
+      --cyan-glow: rgba(0, 242, 254, 0.15);
+      --accent-purple: #9b51e0;
+      --accent-cyan: #00f2fe;
+      --text-main: #f3f0f7;
+      --text-muted: #a39cb0;
+      --font-heading: 'Outfit', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-space);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    /* Cosmic Ambient Stars & Nebula */
+    body::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 30%, var(--purple-glow) 0%, transparent 40%),
+        radial-gradient(circle at 80% 70%, var(--cyan-glow) 0%, transparent 45%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Subtle Cosmic Star Particles */
+    .stars {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px),
+        radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 30px);
+      background-size: 550px 550px, 350px 350px;
+      background-position: 0 0, 40px 60px;
+      opacity: 0.25;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Presentation Container */
+    .presentation-container {
+      width: 90vw;
+      max-width: 1200px;
+      height: 75vh;
+      max-height: 700px;
+      z-index: 10;
+      position: relative;
+      perspective: 1000px;
+    }
+
+    .slide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(13, 9, 20, 0.4);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 24px;
+      padding: 60px 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      transform: translateY(30px) rotateX(-2deg);
+      transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) rotateX(0);
+      pointer-events: auto;
+    }
+
+    /* Slide Header */
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      padding-bottom: 20px;
+    }
+
+    .slide-subtitle {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    .slide-number {
+      font-family: var(--font-heading);
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+
+    /* Slide Content */
+    .slide-body {
+      flex-grow: 1;
+      display: flex;
+      align-items: center;
+      margin: 40px 0;
+    }
+
+    .slide-columns {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 60px;
+      width: 100%;
+    }
+
+    .slide-title {
+      font-family: var(--font-heading);
+      font-size: 3.2rem;
+      font-weight: 800;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 30%, #b8a6d4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .slide-desc {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .slide-desc strong {
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    /* Cosmic Accents & Visuals */
+    .slide-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .glowing-orb {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent-cyan), transparent 60%);
+      opacity: 0.3;
+      filter: blur(10px);
+      animation: pulsate 6s infinite alternate ease-in-out;
+    }
+
+    .glowing-orb-purple {
+      background: radial-gradient(circle, var(--accent-purple), transparent 60%);
+    }
+
+    /* Bullet List styles */
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .feature-item {
+      display: flex;
+      gap: 15px;
+      align-items: flex-start;
+    }
+
+    .feature-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      margin-top: 8px;
+      box-shadow: 0 0 10px var(--accent-cyan);
+    }
+
+    .feature-dot.purple {
+      background: var(--accent-purple);
+      box-shadow: 0 0 10px var(--accent-purple);
+    }
+
+    .feature-text h4 {
+      font-family: var(--font-heading);
+      font-size: 1.2rem;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .feature-text p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    /* Architecture diagram inside slide */
+    .mini-architecture {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      width: 100%;
+    }
+
+    .arch-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .arch-card:hover {
+      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      transform: translateY(-5px);
+    }
+
+    .arch-icon {
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+    }
+
+    .arch-title {
+      font-family: var(--font-heading);
+      font-size: 1.1rem;
+      margin-bottom: 5px;
+      color: var(--accent-cyan);
+    }
+
+    .arch-title.purple {
+      color: var(--accent-purple);
+    }
+
+    /* Navigation & Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-top: 30px;
+      z-index: 10;
+    }
+
+    .btn-nav {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      padding: 12px 24px;
+      border-radius: 100px;
+      font-family: var(--font-heading);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-nav:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 0 15px rgba(255,255,255,0.05);
+    }
+
+    /* Progress Tracker */
+    .progress-bar-container {
+      width: 250px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan));
+      border-radius: 10px;
+      transition: width 0.5s ease-in-out;
+    }
+
+    /* Keyboard tip */
+    .keyboard-tip {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      opacity: 0.5;
+      margin-top: 15px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    @keyframes pulsate {
+      0% { transform: scale(1); opacity: 0.25; }
+      100% { transform: scale(1.15); opacity: 0.35; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="stars"></div>
+
+  <div class="presentation-container">
+
+    <!-- SLIDE 1: Title & Problem -->
+    <div class="slide active">
+      <div class="slide-header">
+        <div class="slide-subtitle">01 / Problem Statement</div>
+        <div class="slide-number">I</div>
+      </div>
+      <div class="slide-body">
+        <div class="slide-columns">
+          <div>
+            <h2 class="slide-title" style="margin-bottom: 20px;">Figma UI Edge Case Auditor</h2>
+            <p class="slide-desc">
+              Product Requirements Documents (PRDs) and UI designs in Figma often diverge, leaving critical logic loops unhandled. 
+              <br><br>
+              Detecting and fixing these omissions after the code is written can cost up to <strong>100x more</strong> than addressing them in the design phase.
+            </p>
+          </div>
+          <div class="slide-visual">
+            <div class="glowing-orb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 2: Why AI Agents -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-subtitle">02 / Why AI Agents?</div>
+        <div class="slide-number">II</div>
+      </div>
+      <div class="slide-body">
+        <div class="slide-columns">
+          <div>
+            <h2 class="slide-title" style="margin-bottom: 20px;">Autonomous Logic Auditing</h2>
+            <p class="slide-desc" style="margin-bottom: 25px;">
+              Static code checkers scan formatting, but they cannot read designs or requirements. An autonomous agent solves this:
+            </p>
+            <ul class="feature-list">
+              <li class="feature-item">
+                <div class="feature-dot"></div>
+                <div class="feature-text">
+                  <h4>Contextual Reasoning</h4>
+                  <p>Reads raw PM text files and proactively deduces undocumented edge cases.</p>
+                </div>
+              </li>
+              <li class="feature-item">
+                <div class="feature-dot"></div>
+                <div class="feature-text">
+                  <h4>Human-in-the-Loop</h4>
+                  <p>Asks for confirmation on newly discovered scenarios to avoid black-box failures.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="slide-visual">
+            <div class="glowing-orb glowing-orb-purple"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 3: Architecture -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-subtitle">03 / Architecture</div>
+        <div class="slide-number">III</div>
+      </div>
+      <div class="slide-body" style="flex-direction: column; align-items: flex-start; justify-content: center;">
+        <h2 class="slide-title" style="margin-bottom: 30px; font-size: 2.8rem;">Three-Stage Processing Pipeline</h2>
+        <div class="mini-architecture">
+          <div class="arch-card">
+            <div class="arch-icon">🔒</div>
+            <div class="arch-title">1. Local Sanitizer</div>
+            <p class="slide-desc" style="font-size: 0.9rem;">Automatically scrubs API keys, emails, and credentials locally before sending any payloads to cloud models.</p>
+          </div>
+          <div class="arch-card">
+            <div class="arch-icon">🧠</div>
+            <div class="arch-title purple">2. ReAct Agent</div>
+            <p class="slide-desc" style="font-size: 0.9rem;">Uses Gemini models to semantically structure business matrices and reason on edge cases.</p>
+          </div>
+          <div class="arch-card">
+            <div class="arch-icon">🔗</div>
+            <div class="arch-title">3. UI Parser & Auditor</div>
+            <p class="slide-desc" style="font-size: 0.9rem;">Deterministically maps interactive flow nodes using Python algorithms over Figma's Document Tree API.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: Interactive Demo -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-subtitle">04 / Live Demo</div>
+        <div class="slide-number">IV</div>
+      </div>
+      <div class="slide-body">
+        <div class="slide-columns">
+          <div>
+            <h2 class="slide-title" style="margin-bottom: 20px;">Vibe Check Dashboard</h2>
+            <ul class="feature-list">
+              <li class="feature-item">
+                <div class="feature-dot purple"></div>
+                <div class="feature-text">
+                  <h4>Interactive Layout Canvas</h4>
+                  <p>Rendered with smooth zoom & pan options showing Figma screens as nodes.</p>
+                </div>
+              </li>
+              <li class="feature-item">
+                <div class="feature-dot purple"></div>
+                <div class="feature-text">
+                  <h4>Visual Coordinate Overlays</h4>
+                  <p>Plots red hotspots and warning cards directly on the exact coordinates of design issues.</p>
+                </div>
+              </li>
+              <li class="feature-item">
+                <div class="feature-dot purple"></div>
+                <div class="feature-text">
+                  <h4>Persistent Checkpoints</h4>
+                  <p>Allows human review (Approve/Ignore) to persist choices across subsequent audits.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="slide-visual">
+            <div class="glowing-orb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: The Build -->
+    <div class="slide">
+      <div class="slide-header">
+        <div class="slide-subtitle">05 / The Build</div>
+        <div class="slide-number">V</div>
+      </div>
+      <div class="slide-body">
+        <div class="slide-columns">
+          <div>
+            <h2 class="slide-title" style="margin-bottom: 20px;">Stack & Technologies</h2>
+            <p class="slide-desc" style="margin-bottom: 25px;">
+              Built with security-first guidelines and state-of-the-art developer tooling:
+            </p>
+            <ul class="feature-list">
+              <li class="feature-item">
+                <div class="feature-dot"></div>
+                <div class="feature-text">
+                  <h4>Backend & Agent logic</h4>
+                  <p>Powered by <strong>Python</strong>, <strong>FastAPI</strong>, and the <strong>Google GenAI SDK (Gemini)</strong>.</p>
+                </div>
+              </li>
+              <li class="feature-item">
+                <div class="feature-dot"></div>
+                <div class="feature-text">
+                  <h4>Design API & Interface</h4>
+                  <p>Reads from **Figma REST API**. Responsive dashboard built with **HTML5 & Vanilla CSS** glassmorphism.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="slide-visual">
+            <div class="glowing-orb glowing-orb-purple"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Navigation Controls -->
+  <div class="controls">
+    <button class="btn-nav" id="btn-prev">PREV</button>
+    <div class="progress-bar-container">
+      <div class="progress-bar" id="progress"></div>
+    </div>
+    <button class="btn-nav" id="btn-next">NEXT</button>
+  </div>
+
+  <div class="keyboard-tip">Use LEFT and RIGHT arrow keys to navigate</div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    const prevBtn = document.getElementById('btn-prev');
+    const nextBtn = document.getElementById('btn-next');
+    const progressBar = document.getElementById('progress');
+    let currentSlide = 0;
+
+    function updateSlide() {
+      slides.forEach((slide, index) => {
+        if (index === currentSlide) {
+          slide.classList.add('active');
+        } else {
+          slide.classList.remove('active');
+        }
+      });
+      const progressPercent = ((currentSlide + 1) / slides.length) * 100;
+      progressBar.style.width = `${progressPercent}%`;
+    }
+
+    prevBtn.addEventListener('click', () => {
+      if (currentSlide > 0) {
+        currentSlide--;
+        updateSlide();
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (currentSlide < slides.length - 1) {
+        currentSlide++;
+        updateSlide();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') {
+        if (currentSlide < slides.length - 1) {
+          currentSlide++;
+          updateSlide();
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (currentSlide > 0) {
+          currentSlide--;
+          updateSlide();
+        }
+      }
+    });
+
+    // Initialize progress bar
+    updateSlide();
+  </script>
+</body>
+</html>
