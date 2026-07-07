@@ -357,7 +357,7 @@ def final_reporting_node(ctx: Context, node_input: Any):
     yield Event(output=report_content)
 
 
-# --- BƯỚC 1: ĐỊNH NGHĨA LLM AGENT DUY NHẤT ---
+# --- STEP 1: DEFINE SINGLE LLM AGENT ---
 audit_llm_agent = LlmAgent(
     name="audit_llm_agent",
     model=Gemini(
@@ -368,7 +368,7 @@ audit_llm_agent = LlmAgent(
 Analyze the compliance matrix and Figma topology graph, find gaps, and detail the usability issues.""",
 )
 
-# --- BƯỚC 2: KẾT NỐI ĐỒ THỊ (WORKFLOW) ---
+# --- STEP 2: CONNECT WORKFLOW GRAPH ---
 root_workflow = Workflow(
     name="figma_audit_workflow",
     edges=[
@@ -388,7 +388,7 @@ root_workflow = Workflow(
 
 root_agent = root_workflow
 
-# --- BƯỚC 3: BỌC ỨNG DỤNG (APP WRAPPER) ---
+# --- STEP 3: APP WRAPPER ---
 app = App(
     root_agent=root_agent,
     name="app",
