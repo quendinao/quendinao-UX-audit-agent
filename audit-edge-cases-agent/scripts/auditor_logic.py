@@ -34,6 +34,21 @@ from google import genai
 from google.genai import types
 
 
+def load_skill_instruction(skill_name: str) -> str:
+    """Reads a SKILL.md file and extracts only the instruction markdown body, stripping YAML frontmatter."""
+    skill_path = os.path.join(".agents", "skills", skill_name, "SKILL.md")
+    if not os.path.exists(skill_path):
+        return ""
+    try:
+        with open(skill_path, encoding="utf-8") as f:
+            content = f.read().strip()
+        clean_content = re.sub(r"^---.*?---", "", content, flags=re.DOTALL).strip()
+        return clean_content
+    except Exception as e:
+        print(f"Warning: Could not load skill '{skill_name}': {e}")
+        return ""
+
+
 def find_screen_by_name(ui, screen_name):
     if not screen_name:
         return None
@@ -331,7 +346,16 @@ def run_audit():
 
     # 2. Semantic Auditor via Gemini API
     client = genai.Client()
-    audit_system_prompt = """You are an expert Usability and Compliance Auditor.
+    audit_skill = load_skill_instruction("3-layer-product-auditor")
+    if not audit_skill:
+        audit_skill = "Cross-references design topology against compiled business matrix and Nielsen's Heuristics."
+
+    audit_system_prompt = f"""You are an expert Usability and Compliance Auditor.
+    Use the following 3-layer auditing skill instructions to guide your analysis:
+    
+    SKILL INSTRUCTIONS:
+    {audit_skill}
+    
     Your task is to analyze the Figma UI prototype screens and cross-reference them with the required Business Compliance Matrix.
     
     Specifically, evaluate the designs across 3 layers:
@@ -340,36 +364,36 @@ def run_audit():
     - Layer 3 (Heuristics): Identify usability heuristic violations (Nielsen's 10 Heuristics). E.g., check if a confirmation/review screen exists but is missing cancel actions or review details. (Do not report dead-ends here, they are checked deterministically).
     
     You MUST respond ONLY with a raw JSON object matching this schema (no markdown blocks, no triple backticks, just raw JSON):
-    {
+    {{
       "compliance_issues": [
-        {
+        {{
           "text": "Description of missing happy path step or screen",
           "screen_name": "Name of the Figma screen it relates to (or null)",
           "element_label": "Name of the missing or incorrect element label/type (or null)"
-        }
+        }}
       ],
       "coverage_issues": [
-        {
+        {{
           "text": "Omission: Edge case ID XX (scenario) is not addressed. Expected: expected_behavior",
           "screen_name": "Name of the screen it relates to (or null)",
           "element_label": "Name of the screen element it relates to (or null)"
-        }
+        }}
       ],
       "usability_violations": [
-        {
+        {{
           "text": "Heuristics Violation (Heuristics Name): Description of usability issue",
           "screen_name": "Name of the screen it relates to (or null)",
           "element_label": "Name of the element it relates to (or null)"
-        }
+        }}
       ],
       "proactive_designs": [
-        {
+        {{
           "text": "Proactive Design: Edge case ID XX (scenario) is handled. Expected: expected_behavior",
           "screen_name": "Name of the screen where it is handled",
           "element_label": "Name of the element that handles it"
-        }
+        }}
       ]
-    }"""
+    }}"""
 
     user_content = f"""BUSINESS MATRIX:
 {json.dumps(matrix, indent=2)}

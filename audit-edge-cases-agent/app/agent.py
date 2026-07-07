@@ -54,6 +54,22 @@ from app.tools import (
 )
 
 
+def load_skill_instruction(skill_name: str) -> str:
+    """Reads a SKILL.md file and extracts only the instruction markdown body, stripping YAML frontmatter."""
+    skill_path = os.path.join(".agents", "skills", skill_name, "SKILL.md")
+    if not os.path.exists(skill_path):
+        return ""
+    try:
+        with open(skill_path, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+        # Strip YAML frontmatter if present
+        clean_content = re.sub(r"^---.*?---", "", content, flags=re.DOTALL).strip()
+        return clean_content
+    except Exception as e:
+        print(f"Warning: Could not load skill '{skill_name}': {e}")
+        return ""
+
+
 @node
 def router_node(ctx: Context, node_input: types.Content):
     """Routes the user input to either the Q&A general chat or the structured audit flow."""
@@ -175,7 +191,15 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
 
     client = genai.Client()
 
-    extract_system_prompt = """You are an expert Business Analyst. Your task is to analyze the user's PRD/User Story requirements and structure it into a comprehensive business compliance matrix in JSON format.
+    prd_skill = load_skill_instruction("prd-logic-extractor")
+
+    extract_system_prompt = f"""You are an expert Business Analyst. 
+    Use the following PRD logic extraction skill instructions to guide your analysis:
+    
+    SKILL INSTRUCTIONS:
+    {prd_skill}
+    
+    Your task is to analyze the user's PRD/User Story requirements and structure it into a comprehensive business compliance matrix in JSON format.
     
     Specifically:
     1. Identify the explicit happy path flow stages.
@@ -183,7 +207,7 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
     3. Perform Gap Detection: Think critically and infer potential edge cases (e.g. frozen status, daily limits, offline, invalid permissions) that are NOT explicitly mentioned in the PRD, but are standard requirements for this kind of application.
     
     You MUST respond ONLY with a raw JSON object matching this schema (no markdown blocks, no triple backticks, just raw JSON):
-    {
+    {{
       "domain": "A concise name for the flow",
       "happy_paths": [
         "Step 1 -> Step 2 -> Step 3"
@@ -193,13 +217,13 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
         "Rule 2 description"
       ],
       "inferred_edge_cases": [
-        {
+        {{
           "id": "EC-001",
           "scenario": "Short description of the edge case",
           "expected_behavior": "Expected system response or error handling"
-        }
+        }}
       ]
-    }"""
+    }}"""
 
     matrix_json = {
         "domain": "App Audit",
@@ -358,14 +382,17 @@ def final_reporting_node(ctx: Context, node_input: Any):
 
 
 # --- STEP 1: DEFINE SINGLE LLM AGENT ---
+audit_skill_instruction = load_skill_instruction("3-layer-product-auditor")
+if not audit_skill_instruction:
+    audit_skill_instruction = "You are the Usability Audit Specialist. Analyze the compliance matrix and Figma topology graph, find gaps, and detail the usability issues."
+
 audit_llm_agent = LlmAgent(
     name="audit_llm_agent",
     model=Gemini(
         model="gemini-flash-latest",
         retry_options=types.HttpRetryOptions(attempts=3),
     ),
-    instruction="""You are the Usability Audit Specialist. 
-Analyze the compliance matrix and Figma topology graph, find gaps, and detail the usability issues.""",
+    instruction=audit_skill_instruction,
 )
 
 # --- STEP 2: CONNECT WORKFLOW GRAPH ---
