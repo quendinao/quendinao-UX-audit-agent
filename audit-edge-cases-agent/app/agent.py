@@ -60,21 +60,44 @@ def router_node(ctx: Context, node_input: types.Content):
     text = ""
     if node_input and node_input.parts:
         text = "".join(part.text for part in node_input.parts if part.text)
-    
+
     text_lower = text.lower().strip()
     # Clean punctuation for checking simple greetings or questions
-    text_clean = re.sub(r'[^\w\s]', '', text_lower).strip()
-    
+    text_clean = re.sub(r"[^\w\s]", "", text_lower).strip()
+
     is_general_chat = False
     if not text_clean:
         is_general_chat = True
-    elif text_clean in ["hi", "hello", "hey", "halo", "xin chao", "chao", "xin chào", "chào"]:
+    elif text_clean in [
+        "hi",
+        "hello",
+        "hey",
+        "halo",
+        "xin chao",
+        "chao",
+        "xin chào",
+        "chào",
+    ]:
         is_general_chat = True
-    elif any(q in text_clean for q in ["why is the sky blue", "how are you", "who are you", "help"]):
+    elif any(
+        q in text_clean
+        for q in ["why is the sky blue", "how are you", "who are you", "help"]
+    ):
         is_general_chat = True
-        
-    has_audit_keywords = any(kw in text_clean for kw in ["audit", "figma", "prd", "rules", "matrix", "compliance", "heuristics"])
-    
+
+    has_audit_keywords = any(
+        kw in text_clean
+        for kw in [
+            "audit",
+            "figma",
+            "prd",
+            "rules",
+            "matrix",
+            "compliance",
+            "heuristics",
+        ]
+    )
+
     if is_general_chat and not has_audit_keywords:
         return Event(output=text, route="chat")
     else:
@@ -86,10 +109,13 @@ def chat_node(ctx: Context, node_input: str):
     """Handles general user Q&A inquiries using the Gemini client directly."""
     from google import genai
     import time
+
     client = genai.Client()
-    
+
     # Retry on transient API errors (e.g. 503 Unavailable)
-    response_text = "I'm sorry, I'm currently experiencing high demand. Please try again later."
+    response_text = (
+        "I'm sorry, I'm currently experiencing high demand. Please try again later."
+    )
     for attempt in range(3):
         try:
             response = client.models.generate_content(
@@ -97,7 +123,7 @@ def chat_node(ctx: Context, node_input: str):
                 contents=node_input,
                 config=types.GenerateContentConfig(
                     system_instruction="You help the user answer general questions."
-                )
+                ),
             )
             response_text = response.text
             break
@@ -106,11 +132,10 @@ def chat_node(ctx: Context, node_input: str):
                 print(f"Error calling Gemini in chat_node after 3 attempts: {e}")
             else:
                 time.sleep(1)
-                
+
     yield Event(
         content=types.Content(
-            role="model",
-            parts=[types.Part.from_text(text=response_text)]
+            role="model", parts=[types.Part.from_text(text=response_text)]
         )
     )
     yield Event(output=response_text)
@@ -121,34 +146,35 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
     """Sanitizes requirements and calls LLM to infer the business compliance matrix."""
     prd_path = "storage/raw_prd.txt"
     figma_url = "https://www.figma.com/file/mock_file_key"
-    
+
     # Try to extract Figma URL and PRD path from prompt text
     figma_match = re.search(r"(https?://[^\s]*figma[^\s]*)", node_input)
     if figma_match:
         figma_url = figma_match.group(1)
-        
+
     path_match = re.search(r"(storage/[^\s]*)", node_input)
     if path_match:
         prd_path = path_match.group(1)
-        
+
     ctx.state["prd_path"] = prd_path
     ctx.state["figma_url"] = figma_url
-    
+
     # Run the local sanitization script
     run_sanitizer(prd_path)
-    
+
     sanitized_path = "storage/sanitized_prd.txt"
     if os.path.exists(sanitized_path):
         with open(sanitized_path, "r", encoding="utf-8") as f:
             sanitized_content = f.read()
     else:
         sanitized_content = node_input
-        
+
     # Extract structural happy paths, rules, and edge cases from document
     from google import genai
     import time
+
     client = genai.Client()
-    
+
     extract_system_prompt = """You are an expert Business Analyst. Your task is to analyze the user's PRD/User Story requirements and structure it into a comprehensive business compliance matrix in JSON format.
     
     Specifically:
@@ -174,14 +200,14 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
         }
       ]
     }"""
-    
+
     matrix_json = {
         "domain": "App Audit",
         "happy_paths": [],
         "explicit_business_rules": [],
-        "inferred_edge_cases": []
+        "inferred_edge_cases": [],
     }
-    
+
     for attempt in range(3):
         try:
             response = client.models.generate_content(
@@ -190,7 +216,7 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
                 config=types.GenerateContentConfig(
                     system_instruction=extract_system_prompt,
                     response_mime_type="application/json",
-                )
+                ),
             )
             matrix_str = response.text
             matrix_str = re.sub(r"^```json\s*", "", matrix_str.strip())
@@ -202,9 +228,9 @@ def requirement_analysis_node(ctx: Context, node_input: str) -> Event:
                 print(f"Error parsing matrix after 3 attempts: {e}")
             else:
                 time.sleep(1)
-        
+
     save_business_matrix(json.dumps(matrix_json))
-    
+
     return Event(output=matrix_json, state={"business_matrix": matrix_json})
 
 
@@ -215,14 +241,16 @@ def hitl_checkpoint_1(ctx: Context, node_input: Any):
     if not decision:
         yield RequestInput(
             interrupt_id="checkpoint_1_decision",
-            message="Please review and confirm the inferred business matrix. Enter your feedback or 'OK' to proceed."
+            message="Please review and confirm the inferred business matrix. Enter your feedback or 'OK' to proceed.",
         )
         return
-        
+
     yield Event(
         content=types.Content(
             role="model",
-            parts=[types.Part.from_text(text=f"Business matrix confirmed: '{decision}'")]
+            parts=[
+                types.Part.from_text(text=f"Business matrix confirmed: '{decision}'")
+            ],
         )
     )
     yield Event(output=ctx.state.get("business_matrix"))
@@ -233,7 +261,7 @@ def ui_topology_node(ctx: Context, node_input: Any) -> Event:
     """Triggers extracting the actual Figma UI Graph topology."""
     figma_url = ctx.state.get("figma_url", "https://www.figma.com/file/mock_file_key")
     run_ui_topology_analyzer(figma_url)
-    
+
     ui_graph = {}
     ui_graph_path = "storage/actual_ui_graph.json"
     if os.path.exists(ui_graph_path):
@@ -242,7 +270,7 @@ def ui_topology_node(ctx: Context, node_input: Any) -> Event:
                 ui_graph = json.load(f)
         except Exception as e:
             print(f"Error loading UI graph: {e}")
-            
+
     return Event(output=ui_graph, state={"actual_ui_graph": ui_graph})
 
 
@@ -251,7 +279,7 @@ def prepare_audit_prompt_node(ctx: Context, node_input: Any) -> Event:
     """Formats business rules and topology graph into a single prompt for auditing."""
     matrix = ctx.state.get("business_matrix", {})
     ui_graph = ctx.state.get("actual_ui_graph", {})
-    
+
     prompt = f"""Please perform a detailed Usability Audit by cross-referencing the required business rules with the actual UI topology graph.
     
 REQUIRED BUSINESS MATRIX:
@@ -275,15 +303,15 @@ def hitl_checkpoint_2(ctx: Context, node_input: Any):
     """Checkpoint 2: Runs automated audit and asks user to arbitrate discrepancies."""
     # Initialize the rule-based 3-layer audit
     run_3_layer_audit()
-    
+
     decision = ctx.resume_inputs.get("checkpoint_2_decisions")
     if not decision:
         yield RequestInput(
             interrupt_id="checkpoint_2_decisions",
-            message="Please review the usability audit findings and arbitrate the discrepancies. Input your decisions (e.g. ignore specific issues or 'OK' to proceed)."
+            message="Please review the usability audit findings and arbitrate the discrepancies. Input your decisions (e.g. ignore specific issues or 'OK' to proceed).",
         )
         return
-        
+
     if decision and decision.lower().strip() != "ok":
         ignored_path = "storage/ignored_decisions.json"
         ignored = []
@@ -297,14 +325,14 @@ def hitl_checkpoint_2(ctx: Context, node_input: Any):
             ignored.append(decision)
             with open(ignored_path, "w", encoding="utf-8") as f:
                 json.dump(ignored, f, indent=2)
-                
+
         # Re-run rule auditor logic to update files
         run_3_layer_audit()
-        
+
     yield Event(
         content=types.Content(
             role="model",
-            parts=[types.Part.from_text(text=f"Decisions applied: '{decision}'")]
+            parts=[types.Part.from_text(text=f"Decisions applied: '{decision}'")],
         )
     )
     yield Event(output="checkpoint_2_done")
@@ -320,11 +348,10 @@ def final_reporting_node(ctx: Context, node_input: Any):
             report_content = f.read()
     else:
         report_content = "# Audit Report\nNo report was generated."
-        
+
     yield Event(
         content=types.Content(
-            role="model",
-            parts=[types.Part.from_text(text=report_content)]
+            role="model", parts=[types.Part.from_text(text=report_content)]
         )
     )
     yield Event(output=report_content)
@@ -345,9 +372,17 @@ Analyze the compliance matrix and Figma topology graph, find gaps, and detail th
 root_workflow = Workflow(
     name="figma_audit_workflow",
     edges=[
-        ('START', router_node),
+        ("START", router_node),
         (router_node, {"chat": chat_node, "audit": requirement_analysis_node}),
-        (requirement_analysis_node, hitl_checkpoint_1, ui_topology_node, prepare_audit_prompt_node, audit_llm_agent, hitl_checkpoint_2, final_reporting_node)
+        (
+            requirement_analysis_node,
+            hitl_checkpoint_1,
+            ui_topology_node,
+            prepare_audit_prompt_node,
+            audit_llm_agent,
+            hitl_checkpoint_2,
+            final_reporting_node,
+        ),
     ],
 )
 

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import time
+
 import google.auth
 import google.auth.exceptions
 from dotenv import load_dotenv
@@ -53,7 +54,9 @@ def find_screen_by_name(ui, screen_name):
     return None
 
 
-def get_issue_metadata(ui, issue_text, issue_type, screen_name=None, element_label=None):
+def get_issue_metadata(
+    ui, issue_text, issue_type, screen_name=None, element_label=None
+):
     screen_id = None
     x = None
     y = None
@@ -299,8 +302,18 @@ def run_audit():
     # 1. Deterministic Heuristics: Dead-ends detection
     deterministic_violations = []
     exit_keywords = [
-        "success", "done", "exit", "finish", "thank", "fail", "error",
-        "hoàn thành", "thành công", "kết thúc", "cám ơn", "cảm ơn"
+        "success",
+        "done",
+        "exit",
+        "finish",
+        "thank",
+        "fail",
+        "error",
+        "hoàn thành",
+        "thành công",
+        "kết thúc",
+        "cám ơn",
+        "cảm ơn",
     ]
     for screen in ui.get("screens", []):
         name = screen.get("name", "").lower()
@@ -308,11 +321,13 @@ def run_audit():
         is_exit = any(k in name or k in sid for k in exit_keywords)
         if not screen.get("connections") and not is_exit:
             issue_text = f"Heuristics Violation (User Control & Freedom): Screen '{screen.get('name')}' has no interactive exits (dead-end)."
-            deterministic_violations.append({
-                "text": issue_text,
-                "screen_name": screen.get("name"),
-                "element_label": None
-            })
+            deterministic_violations.append(
+                {
+                    "text": issue_text,
+                    "screen_name": screen.get("name"),
+                    "element_label": None,
+                }
+            )
 
     # 2. Semantic Auditor via Gemini API
     client = genai.Client()
@@ -366,7 +381,7 @@ FIGMA UI TOPOLOGY:
         "compliance_issues": [],
         "coverage_issues": [],
         "usability_violations": [],
-        "proactive_designs": []
+        "proactive_designs": [],
     }
 
     for attempt in range(3):
@@ -377,7 +392,7 @@ FIGMA UI TOPOLOGY:
                 config=types.GenerateContentConfig(
                     system_instruction=audit_system_prompt,
                     response_mime_type="application/json",
-                )
+                ),
             )
             res_text = response.text
             res_text = re.sub(r"^```json\s*", "", res_text.strip())
@@ -405,7 +420,9 @@ FIGMA UI TOPOLOGY:
 
     heuristic_issues = []
     # Merge deterministic dead-ends
-    all_heuristics = audit_json.get("usability_violations", []) + deterministic_violations
+    all_heuristics = (
+        audit_json.get("usability_violations", []) + deterministic_violations
+    )
     for issue in all_heuristics:
         txt = issue.get("text")
         if txt and not is_ignored(txt):
@@ -416,23 +433,35 @@ FIGMA UI TOPOLOGY:
     # Compile issue metadata JSON structure for UI dashboard
     all_issue_meta = []
     for issue in compliance_issues:
-        all_issue_meta.append(get_issue_metadata(
-            ui, issue["text"], "compliance",
-            screen_name=issue.get("screen_name"),
-            element_label=issue.get("element_label")
-        ))
+        all_issue_meta.append(
+            get_issue_metadata(
+                ui,
+                issue["text"],
+                "compliance",
+                screen_name=issue.get("screen_name"),
+                element_label=issue.get("element_label"),
+            )
+        )
     for issue in coverage_issues:
-        all_issue_meta.append(get_issue_metadata(
-            ui, issue["text"], "coverage",
-            screen_name=issue.get("screen_name"),
-            element_label=issue.get("element_label")
-        ))
+        all_issue_meta.append(
+            get_issue_metadata(
+                ui,
+                issue["text"],
+                "coverage",
+                screen_name=issue.get("screen_name"),
+                element_label=issue.get("element_label"),
+            )
+        )
     for issue in heuristic_issues:
-        all_issue_meta.append(get_issue_metadata(
-            ui, issue["text"], "heuristics",
-            screen_name=issue.get("screen_name"),
-            element_label=issue.get("element_label")
-        ))
+        all_issue_meta.append(
+            get_issue_metadata(
+                ui,
+                issue["text"],
+                "heuristics",
+                screen_name=issue.get("screen_name"),
+                element_label=issue.get("element_label"),
+            )
+        )
 
     issues_path = os.path.join("storage", "audit_issues.json")
     with open(issues_path, "w", encoding="utf-8") as f:
@@ -477,7 +506,9 @@ This report summarizes compliance, coverage, and UX Usability evaluations conduc
     if proactive_designs:
         report_content += "✨ **DESIGNER BONUS POINTS:** The designer has proactively covered the following requirements missing from the PRD:\n"
         for bonus in proactive_designs:
-            report_content += f"- {bonus['text']} (Handled in screen '{bonus.get('screen_name')}')\n"
+            report_content += (
+                f"- {bonus['text']} (Handled in screen '{bonus.get('screen_name')}')\n"
+            )
     else:
         report_content += (
             "No proactive edge case screens were resolved in the Figma file.\n"
