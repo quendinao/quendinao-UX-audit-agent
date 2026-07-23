@@ -41,6 +41,11 @@ graph TD
 ```
 .
 ├── audit-edge-cases-agent/      # Main application package
+│   ├── .agents/                 # Local agent configuration files
+│   │   └── skills/              # Custom skill instruction prompts
+│   │       ├── 3-layer-product-auditor/
+│   │       ├── figma-topology-analyzer/
+│   │       └── prd-logic-extractor/
 │   ├── app/                     # Core Agent & Web server code
 │   │   ├── agent.py             # Main agent workflow & prompt logic
 │   │   ├── fast_api_app.py      # FastAPI server backend & SSE logging

@@ -10,6 +10,11 @@ For a high-level overview, architecture diagrams, and dashboard features, see th
 
 ```
 audit-edge-cases-agent/
+├── .agents/                    # Local Agent configuration files
+│   └── skills/                 # Custom skill instruction prompts
+│       ├── 3-layer-product-auditor/
+│       ├── figma-topology-analyzer/
+│       └── prd-logic-extractor/
 ├── app/                        # Core agent code
 │   ├── agent.py                # Main workflow graph definition & routing
 │   ├── fast_api_app.py         # FastAPI application with endpoints
@@ -21,7 +26,6 @@ audit-edge-cases-agent/
 │   ├── auditor_logic.py        # 3-Layer discrepancy comparison engine
 │   └── sanitizer.py            # Local document sanitization utility
 ├── tests/                      # Testing suite (unit, integration, eval)
-├── .agents/                    # Local skills instructions
 ├── pyproject.toml              # Project dependencies & tool configurations
 └── GEMINI.md                   # Agent guidelines & commands reference
 ```
