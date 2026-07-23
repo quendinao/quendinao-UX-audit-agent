@@ -1,86 +1,85 @@
-# audit-edge-cases-agent
+# Figma UI Edge Case Auditor (Agent Package)
 
-Simple ReAct agent
-Agent generated with `agents-cli` version `0.5.1`
+This subdirectory contains the main agent package for the **Figma UI & UX Edge Case Auditor**, generated using the Google Agent Development Kit (ADK) and `agents-cli`.
 
-## Project Structure
-
-```
-audit-edge-cases-agent/
-├── app/         # Core agent code
-│   ├── agent.py               # Main agent logic
-│   └── app_utils/             # App utilities and helpers
-├── tests/                     # Unit, integration, and load tests
-├── GEMINI.md                  # AI-assisted development guide
-└── pyproject.toml             # Project dependencies
-```
-
-> 💡 **Tip:** Use [Gemini CLI](https://github.com/google-gemini/gemini-cli) for AI-assisted development - project context is pre-configured in `GEMINI.md`.
-
-## Requirements
-
-Before you begin, ensure you have:
-- **uv**: Python package manager (used for all dependency management in this project) - [Install](https://docs.astral.sh/uv/getting-started/installation/) ([add packages](https://docs.astral.sh/uv/concepts/dependencies/) with `uv add <package>`)
-- **agents-cli**: Agents CLI - Install with `uv tool install google-agents-cli`
-- **Google Cloud SDK**: For GCP services - [Install](https://cloud.google.com/sdk/docs/install)
-
-
-## Quick Start
-
-Install `agents-cli` and its skills if not already installed:
-
-```bash
-uvx google-agents-cli setup
-```
-
-Install required packages:
-
-```bash
-agents-cli install
-```
-
-Test the agent with a local web server:
-
-```bash
-agents-cli playground
-```
-
-You can also use features from the [ADK](https://adk.dev/) CLI with `uv run adk`.
-
-## Commands
-
-| Command              | Description                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| `agents-cli install` | Install dependencies using uv                                                         |
-| `agents-cli playground` | Launch local development environment                                                  |
-| `agents-cli lint`    | Run code quality checks                                                               |
-| `agents-cli eval`    | Evaluate agent behavior (generate, grade, analyze, and more — see `agents-cli eval --help`) |
-| `uv run pytest tests/unit tests/integration` | Run unit and integration tests                                                        |
-
-## 🛠️ Project Management
-
-| Command | What It Does |
-|---------|--------------|
-| `agents-cli scaffold enhance` | Add CI/CD pipelines and Terraform infrastructure |
-| `agents-cli infra cicd` | One-command setup of entire CI/CD pipeline + infrastructure |
-| `agents-cli scaffold upgrade` | Auto-upgrade to latest version while preserving customizations |
+For a high-level overview, architecture diagrams, and dashboard features, see the [Root README](file:///d:/Program/Audit%20Edge%20cases%20agent/README.md).
 
 ---
 
-## Development
+## 📦 Subpackage Directory Structure
 
-Edit your agent logic in `app/agent.py` and test with `agents-cli playground` - it auto-reloads on save.
-
-## Deployment
-
-```bash
-gcloud config set project <your-project-id>
-agents-cli deploy
+```
+audit-edge-cases-agent/
+├── app/                        # Core agent code
+│   ├── agent.py                # Main workflow graph definition & routing
+│   ├── fast_api_app.py         # FastAPI application with endpoints
+│   ├── tools.py                # Tool integrations calling local scripts
+│   ├── static/                 # Vibe Audit Dashboard web client (HTML/CSS)
+│   └── app_utils/              # Typing schemas and telemetry setup
+├── scripts/                    # Core algorithms (isolated from LLM)
+│   ├── ui_parser.py            # Figma connection & layout graph assembler
+│   ├── auditor_logic.py        # 3-Layer discrepancy comparison engine
+│   └── sanitizer.py            # Local document sanitization utility
+├── tests/                      # Testing suite (unit, integration, eval)
+├── .agents/                    # Local skills instructions
+├── pyproject.toml              # Project dependencies & tool configurations
+└── GEMINI.md                   # Agent guidelines & commands reference
 ```
 
-To add CI/CD and Terraform, run `agents-cli scaffold enhance`.
-To set up your production infrastructure, run `agents-cli infra cicd`.
+---
 
-## Observability
+## 🛠️ Commands Reference
 
-Built-in telemetry exports to Cloud Trace, BigQuery, and Cloud Logging.
+Use these commands from within the `audit-edge-cases-agent` directory to run, verify, and manage your agent.
+
+### Development & Execution
+
+* **Install dependencies:**
+  ```bash
+  agents-cli install
+  ```
+  *(Uses `uv` under the hood to sync the project environment).*
+
+* **Run the local environment:**
+  ```bash
+  agents-cli playground
+  ```
+  *Launches the FastAPI server and starts the web-based interactive workspace dashboard at `http://localhost:8000`.*
+
+### Code Quality & Validation
+
+* **Run linting and style checks (Ruff & Ty type check):**
+  ```bash
+  agents-cli lint
+  ```
+
+* **Run all tests:**
+  ```bash
+  uv run pytest tests/unit tests/integration
+  ```
+
+### Evaluations
+
+* **Synthesize multi-turn scenarios:**
+  ```bash
+  agents-cli eval dataset synthesize
+  ```
+
+* **Generate evaluation traces:**
+  ```bash
+  agents-cli eval generate
+  ```
+
+* **Grade evaluation traces:**
+  ```bash
+  agents-cli eval grade
+  ```
+
+---
+
+## 🔒 Security and PII Guardrail
+
+All requirements documents uploaded via the FastAPI endpoints are passed through `scripts/sanitizer.py` before any data is sent to the Gemini API. This ensures that:
+- Email addresses are redacted.
+- API tokens, passwords, and secrets are detected and removed.
+- High-integrity corporate parameters are protected.
